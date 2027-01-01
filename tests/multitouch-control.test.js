@@ -21,9 +21,9 @@ test("solo: two fingers move aim and paddle independently across the two zones",
     setAim(_state, _id, angle) { me.aim = Math.max(-1.15, Math.min(1.15, angle)); },
   };
   new Function("wrap", "audioInit", "toLogical", "paused", "aimAng", "E", "S", "me", "px", "pw",
-    "W", "SZONE", "fx", "sensitivity", "state", "launch", "newBoard", "aimDragAngle",
+    "W", "PY", "SZONE", "fx", "sensitivity", "state", "launch", "newBoard", "aimDragAngle",
     "let introT=0;"+soloHtml.slice(start, end)
-  )(wrap, () => {}, e => [e.clientX, e.clientY], false, 0, engine, {}, me, 180, 64, 360, 550,
+  )(wrap, () => {}, e => [e.clientX, e.clientY], false, 0, engine, {}, me, 180, 64, 360, 536, 550,
     { invert: 0 }, () => .65, "aim", () => launches++, () => {}, (aim, dx, width) => aim + dx / width * 2.3);
   const e = (id, x, y, pointerType = "touch") =>
     ({ pointerId: id, clientX: x, clientY: y, pointerType, buttons: pointerType === "mouse" ? 0 : 1,
@@ -49,9 +49,9 @@ test("solo: two fingers move aim and paddle independently across the two zones",
   listeners.pointerup(e(1, 130, 220));
   assert.equal(launches, 0, "dragging to aim must not launch");
   listeners.pointermove(e(3, 320, 220, "mouse"));
-  near(me.aim, (320 / 360 - .5) * 2.3);
+  near(me.aim, Math.atan2(320 - 180, 536 - 220));
   listeners.pointermove(e(3, 20, 580, "mouse"));
-  near(me.aim, (320 / 360 - .5) * 2.3, "mouse below the divider cannot change aim");
+  near(me.aim, Math.atan2(320 - 180, 536 - 220), "mouse below the divider cannot change aim");
   near(me.target, 212.5, "entering the lower zone cannot jump the paddle");
   listeners.pointermove(e(3, 60, 580, "mouse"));
   near(me.target, 238.5, "moving the mouse below the divider glides the paddle");

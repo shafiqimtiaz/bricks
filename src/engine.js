@@ -42,11 +42,11 @@ function brickEngine(rng=Math.random){
    {id:'invert',ic:'⇄',nm:'INVERTED',c:'#7a1f5a',t:6,bad:1,own:1},
    {id:'freeze',ic:'❄',nm:'TIME FREEZE',c:'#bdf5ff',t:5,solo:1}]
  };
- const STARTER={clean:'x3',vintage:'slow',vapor:'prism'};
+ const STARTER={clean:'x3',vintage:'mitosis',vapor:'prism'};
  const PU_BY_ID={};for(const k in PU_SETS)for(const d of PU_SETS[k])PU_BY_ID[d.id]=d;
  // Capsule kind 1–10 is the set's entry; 11 is the set's starter. Solo-only timer power-ups become SLOW-MO elsewhere.
  function puDef(set,k,mode='solo'){
-  const d=k===11?PU_BY_ID[STARTER[set]]:PU_SETS[set][k-1];
+  const d=k===11?PU_BY_ID[mode==='solo'?STARTER[set]:'slow']:PU_SETS[set][k-1];
   return d&&d.solo&&mode!=='solo'?PU_BY_ID.slow:d;
  }
  // Edge geometry. Seat 0 is the bottom edge (Solo's paddle), 2 the top, 1 the left and 3 the right.
@@ -97,9 +97,19 @@ function brickEngine(rng=Math.random){
    }
   }
   const ev=[];
-  if(S.mode==='solo'||S.mode==='coop'){const first=S.players.find(p=>p.id===o.server)||S.players[0];serve(S,first,ev);}
+  if(S.mode==='solo'||S.mode==='coop'){const first=S.players.find(p=>p.id===o.server)||S.players[0];serve(S,first,ev);if(S.mode==='solo')openUnderStarter(S,first);}
   else for(const p of S.players)serve(S,p,ev);
   return S;
+ }
+ // Solo opens under the starter brick nearest the middle, aimed at it, so the first tap drops a power-up back onto the paddle.
+ function openUnderStarter(S,p){
+  let best=-1,near=Infinity;
+  for(let i=0;i<S.N;i++)if(S.pu[i]===11&&S.hp[i]){const d=Math.abs(cellCentre(S,i).x-p.c);if(d<=near){near=d;best=i;}}
+  if(best<0)return;
+  const {x,y}=cellCentre(S,best);
+  // One pixel off-centre: each return drifts further inward, so the first is free but the player soon has to move.
+  p.c=p.target=Math.max(p.pw/2,Math.min(S.W-p.pw/2,x+Math.sign(x-S.W/2)));p.aim=Math.atan2(x-p.c,PY-y);
+  for(const b of S.balls)Object.assign(b,heldSpot(S,p));
  }
  const basePaddle=S=>64*S.CS/6;
  function alive(S,p){return !p.out&&(S.mode==='versus'?p.lives>0:S.pool>0);}
