@@ -50,7 +50,7 @@ function brickEngine(rng=Math.random){
   return d&&d.solo&&mode!=='solo'?PU_BY_ID.slow:d;
  }
  // Edge geometry. Seat 0 is the bottom edge (Solo's paddle), 2 the top, 1 the left and 3 the right.
- const PY=536,PH=7,COMBO_WINDOW=.7,MILESTONES=[25,50,100,250,500,1000,2500,5000];
+ const PY=536,PH=7,COMBO_WINDOW=.7,FINALE=.15,MILESTONES=[25,50,100,250,500,1000,2500,5000];
  const SIGN={0:1,2:-1,1:1,3:-1};
  const horizontal=seat=>seat===0||seat===2;
  function face(S,seat){return seat===0?PY:seat===2?48:seat===1?14:S.W-14;}
@@ -292,6 +292,7 @@ function brickEngine(rng=Math.random){
        if(horizontal(seat))ny=f-o*BR;else nx=f-o*BR;
        b.owner=p.id;p.score+=2;
        ev.push({t:'paddle',owner:p.id,seat});
+       if(S.finale){const w=p.pw/2;wipeBand('x',q-w,q+w,p.id);ev.push({t:'beam',x:q-w,w:p.pw,c:'#ffd166'});}
        hitPaddle=true;break;
       }
       if(hitPaddle)break;
@@ -499,6 +500,8 @@ function brickEngine(rng=Math.random){
   stepBalls(dt);
   stepPowers(dt);
   if(S.remaining===0&&!S.infinite){finish({reason:'cleared'});return ev;}
+  // Classic Solo's last stretch: every paddle return clears the columns above it, so stray bricks never drag.
+  if(!S.finale&&S.mode==='solo'&&!S.infinite&&S.remaining<=S.total*FINALE){S.finale=true;ev.push({t:'finale'});}
   settleMisses();checkEnd();
   return ev;
  }
