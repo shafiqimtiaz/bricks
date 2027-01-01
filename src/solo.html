@@ -444,7 +444,7 @@ let fx = {}, luckyLeft = 0, lasers = [], beams = [], rings = [], fxClock = 0;
 const FLOOR_Y = PY + 22, CRUSH_Y = PY - 10;
 let perfEma = 16;
 let drop = 0, combo = 0, comboPop = 0;
-let introT = 0, introBrand = false, conf = [], flashW = 0, squash = 0, crushed = false;
+let introT = 0, introBrand = false, conf = [], flashW = 0, squash = 0, crushed = false, lossT = 0, endTimer = 0;
 const BRAND_INTRO_SEEN_KEY='bricks-brand-intro-v1';
 const introReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let brandIntroPending=false;
@@ -494,7 +494,8 @@ function startBoard(){
   runTime = 0; timerOn = false;
   introBrand=brandIntroPending;brandIntroPending=false;
   if(introBrand){try{localStorage.setItem(BRAND_INTRO_SEEN_KEY,'1');}catch(e){}}
-  introT = introReducedMotion?0:introBrand?2.4:1.8; conf = []; crushed = false;
+  introT = introReducedMotion?0:introBrand?2.4:1.8; conf = []; crushed = false; lossT = 0;
+  clearTimeout(endTimer); endTimer = 0;
   hidePanel(); sync(); showMsg('');
 }
 function launch(){
@@ -508,6 +509,10 @@ function showMsg(s){ msgText = s; }
 function update(dt){
   for (const e of E.step(S, dt)) react(e);
   sync();
+}
+function burst(x, y, n, c){
+  if (introReducedMotion) return;
+  for (let d = 0; d < n && debris.length < 160; d++) debris.push({x, y, vx: (Math.random() - .5) * 240, vy: -Math.random() * 200, c, t: 1});
 }
 function react(e){
   switch (e.t) {
@@ -524,7 +529,7 @@ function react(e){
     case 'hit': brickNote(((e.c+.5)*CS+GX)/W*1.1-.55); drawCell(e.i); break;
     case 'cell': drawCell(e.i); break;
      case 'board': redrawAll(); break;
-    case 'milestone': floats = floats.filter(f => !f.big); floats.push({x: W / 2, y: 300, s: '×' + e.n + ' COMBO!', c: '#fff', t: 1.4, big: 1}); flashW = Math.max(flashW, .35); if (style !== 'clean') shake = Math.max(shake, 6); vib(30); break;
+    case 'milestone': floats = floats.filter(f => !f.big); floats.push({x: W / 2, y: 300, s: '×' + e.n + ' COMBO!', c: '#fff', t: 1.4, big: 1}); blip(523, .16, .18); blip(784, .16, .3); if (style !== 'clean') shake = Math.max(shake, 6); vib(30); break;
     case 'paddle': if (notesThisFrame < 2) blip(98, 0.15, 0.06, 'sine'); squash = 1; break;
     case 'descent': case 'crush': blip(70, .25, .18, 'sine'); if (style !== 'clean') shake = Math.max(shake, 2.5); break;
     case 'beam': beams.push({...e, t: 1}); shake = Math.max(shake, 4); break;
@@ -534,13 +539,17 @@ function react(e){
     case 'power': {
       const d = puDef(e.k);
       if (style !== 'clean') shake = d.bad ? 2 : 4;
-      showToast(d.nm,900);
+      showToast(d.nm,900); burst(e.x, e.y, 14, d.c);
       const base = 262 * Math.pow(2, (e.k - 1) / 12), seq = d.bad ? [12, 8, 5, 0] : [0, 4, 7, 12];
       seq.forEach((s, j) => setTimeout(() => { notesThisFrame = 0; blip(base * Math.pow(2, s / 12), 0.18, 0.15, d.bad ? 'square' : 'triangle'); }, j * 45));
       break;
     }
     case 'saved': showToast('BALL SAVED', 1100); break;
-    case 'life': vib(60); showToast(e.lives + ' ' + (e.lives === 1 ? 'LIFE' : 'LIVES') + ' REMAINING',1100); break;
+    case 'miss': burst(e.x, PY + 12, 18, '#ff5a4a'); break;
+    case 'life':
+      vib(60); lossT = 1; if (style !== 'clean') shake = Math.max(shake, 6);
+      [0, -5, -12].forEach((s, j) => setTimeout(() => { notesThisFrame = 0; blip(196 * Math.pow(2, s / 12), .25, .22); }, j * 80));
+      if (e.lives) showToast(e.lives + ' ' + (e.lives === 1 ? 'LIFE' : 'LIVES') + ' REMAINING',1100); break;
     case 'end':
       timerOn = false;
       brickMusic.clearQueue();
@@ -550,10 +559,10 @@ function react(e){
         const pal = style === 'vapor' ? ['#ff71ce', '#01cdfe', '#05ffa1', '#b967ff', '#fffb96'] : ['#ffd166', '#ef476f', '#06d6a0', '#118ab2', '#ffffff'];
         for (let j = 0; !introReducedMotion && j < 60; j++) conf.push({x: Math.random() * W, y: -10 - Math.random() * 200, vx: (Math.random() - .5) * 60, vy: 40 + Math.random() * 120, r: Math.random() * 6, vr: (Math.random() - .5) * 10, c: pal[j % pal.length]}); [0,4,7,12,16].forEach((s,j)=>setTimeout(()=>{notesThisFrame=0;blip(262*Math.pow(2,s/12),.2,.4)},j*90));
       } else if (e.reason === 'crushed') {
-        crushed = true; showMsg('CRUSHED!\ntap to restart');
+        crushed = true; showMsg('CRUSHED!');
         flashW = .8; shake = 12; vib([80, 40, 160]); [0, -3, -7, -12].forEach((s, j) => setTimeout(() => { notesThisFrame = 0; blip(110 * Math.pow(2, s / 12), .3, .3, 'square'); }, j * 110));
-      } else { showMsg('out of lives\ntap to restart'); flashW = .5; }
-      if (e.reason !== 'cleared') onRunOver(e.reason);
+      } else { showMsg('out of lives'); }
+      if (e.reason !== 'cleared') { burst(px, PY, 40, '#e07a66'); onRunOver(e.reason); }
       break;
   }
 }
@@ -607,7 +616,7 @@ function render(fs = 1){
     const f = flashes[k]; f.t -= 0.06 * fs;
     if (f.t <= 0) { flashes[k] = flashes[flashes.length - 1]; flashes.pop(); continue; }
     const g = (1 - f.t) * 2;
-    ctx.globalAlpha = f.t * 0.8; ctx.fillStyle = '#fff';
+    ctx.globalAlpha = Math.min(1, f.t * 1.6); ctx.fillStyle = f.c;
     ctx.fillRect(f.x - g, f.y - g, CS + g * 2, CS + g * 2);
   }
   for (let k = debris.length - 1; k >= 0; k--) {
@@ -641,18 +650,24 @@ function render(fs = 1){
   else ctx.fillStyle = style === 'clean' ? '#c96a5a' : '#e07a66';
   squash *= Math.pow(0.82, fs);
   const sw = pw * (1 + .1 * squash), sh = PH * (1 - .35 * squash);
-  for (const q of E.paddles(S, me)) { ctx.beginPath(); ctx.roundRect(q - sw / 2, PY + (PH - sh), sw, sh, 3.5); ctx.fill(); }
+  if (state !== 'over') for (const q of E.paddles(S, me)) { ctx.beginPath(); ctx.roundRect(q - sw / 2, PY + (PH - sh), sw, sh, 3.5); ctx.fill(); }
   ctx.fillStyle = V ? '#01cdfe' : '#c96a5a'; ctx.fillRect(GX, GY - 7, COLS * CS, 2);
   ctx.restore();
   if (style !== 'clean') {
-    ctx.fillStyle = V ? '#fff' : '#ffb3a3'; for (const q of E.paddles(S, me)) ctx.fillRect(q - pw / 2 + 3, PY + 1, pw - 6, 1);
+    ctx.fillStyle = V ? '#fff' : '#ffb3a3'; if (state !== 'over') for (const q of E.paddles(S, me)) ctx.fillRect(q - pw / 2 + 3, PY + 1, pw - 6, 1);
     ctx.globalCompositeOperation = 'lighter';
     const gs = V ? glowP : glowV;
     for (let k = 0, n = Math.min(balls.length, 350); k < n; k++) ctx.drawImage(gs, balls[k].x - 8, balls[k].y - 8, 16, 16);
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  // effect visuals, under the balls so a beam never hides one
+  if (combo > 4 && state === 'play') {
+    comboPop *= Math.pow(.85, fs);
+    ctx.font = (8 + (introReducedMotion ? 0 : 3 * comboPop)) + "px 'Press Start 2P',monospace"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd166';
+    ctx.fillText('×' + combo, Math.max(20, Math.min(W - 20, px)), SZONE + 20);
+  }
+  if (lossT > 0) { ctx.fillStyle = 'rgba(255,90,74,' + .35 * lossT + ')'; ctx.fillRect(0, PY - 10, W, SZONE - PY + 10); lossT = Math.max(0, lossT - .025 * fs); }
+  // effect visuals
   const beamTop = S.status === 'play' ? E.beamTop(S) : null;
   if (beamTop !== null) {
     ctx.fillStyle = 'rgba(255,209,102,.1)';
@@ -667,15 +682,6 @@ function render(fs = 1){
     if (bm.w) { const top = bm.top ?? GY - 6; ctx.fillRect(bm.x, top, bm.w, PY - top); } else ctx.fillRect(0, bm.y, W, bm.h);
   }
   ctx.globalAlpha = 1;
-
-  // motion trails
-  ctx.strokeStyle = V ? 'rgba(1,205,254,.35)' : style === 'clean' ? 'rgba(255,255,255,.18)' : 'rgba(255,220,200,.28)';
-  ctx.lineWidth = BR * 1.3; ctx.lineCap = 'round'; ctx.beginPath();
-  for (let k = 0, n = introReducedMotion || balls.length > 24 ? 0 : balls.length; k < n; k++) { const b = balls[k]; ctx.moveTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03); ctx.lineTo(b.x, b.y); }
-  ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.fillStyle = V ? '#e8fdff' : '#fff'; ctx.beginPath();
-  for (const b of balls) { ctx.moveTo(b.x + BR * Math.sqrt(scaleY / scaleX), b.y); roundArc(ctx,b.x, b.y, BR, 0, Math.PI * 2); }
-  ctx.fill();
 
   ctx.lineWidth = 1.5;
   for (let k = rings.length - 1; k >= 0; k--) {
@@ -706,7 +712,15 @@ function render(fs = 1){
   }
   ctx.globalAlpha = 1;
 
-  // big floats (milestones)
+  // balls go over every effect, capsule and banner, with a dark rim, so they are never lost
+  ctx.strokeStyle = V ? 'rgba(1,205,254,.35)' : style === 'clean' ? 'rgba(255,255,255,.18)' : 'rgba(255,220,200,.28)';
+  ctx.lineWidth = BR * 1.3; ctx.lineCap = 'round'; ctx.beginPath();
+  for (let k = 0, n = introReducedMotion || balls.length > 24 ? 0 : balls.length; k < n; k++) { const b = balls[k]; ctx.moveTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03); ctx.lineTo(b.x, b.y); }
+  ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.beginPath();
+  for (const b of balls) { ctx.moveTo(b.x + BR * Math.sqrt(scaleY / scaleX), b.y); roundArc(ctx,b.x, b.y, BR, 0, Math.PI * 2); }
+  ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = V ? '#e8fdff' : '#fff'; ctx.fill();
+
   // confetti
   if (conf.length) {
     for (let k = conf.length - 1; k >= 0; k--) { const c = conf[k]; c.vy += 3 * fs; c.x += c.vx / 60 * fs; c.y += c.vy / 60 * fs; c.r += c.vr / 60 * fs;
@@ -825,7 +839,7 @@ wrap.addEventListener('pointerup',e=>{
   const tap=!aimDrag.moved;aimDrag=null;
   if(!tap)return;
   if(state==='aim')launch();
-  else if(state==='clear'||state==='over')newBoard();
+  else if(!endTimer&&(state==='clear'||state==='over'))newBoard();
 });
 const releasePointer=e=>{
   if(controlDrag?.id===e.pointerId)controlDrag=null;
@@ -839,7 +853,7 @@ window.addEventListener('keydown', e => {
   if(!document.getElementById('panel').hidden||!document.getElementById('hudMenu').hidden)return;
   if(introT>0)introT=0;
   audioInit(); keys[e.key.toLowerCase()] = true;
-  if (e.key === ' ') { if (state === 'aim') launch(); else if (state === 'clear') newBoard(); else if (state === 'over') newBoard(); }
+  if (e.key === ' ') { if (state === 'aim') launch(); else if (state === 'clear') newBoard(); else if (state === 'over' && !endTimer) newBoard(); }
 });
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 window.addEventListener('blur', () => { controlDrag=aimDrag=null;mouseControlX=null; for (const k in keys) keys[k] = false; });
@@ -906,7 +920,8 @@ async function onRunOver(reason){
    try{localStorage.setItem('brick-asmr-high-scores',JSON.stringify(localHighScores));}catch(e){}
   }
   lastScoreNote='SCORE '+lastScore+' · '+lastBricks+' BRICKS · '+lastCombo+' MAX COMBO';
-  showPanel('over');
+  // Let the loss be seen before the panel covers it.
+  endTimer=setTimeout(()=>{endTimer=0;showMsg(msgText+'\ntap to restart');showPanel('over');},900);
   if(lastScore<1||!myName)return;
   try{
    const res=await fetch('/api/leaderboard',{method:'POST',headers:{'content-type':'application/json'},
