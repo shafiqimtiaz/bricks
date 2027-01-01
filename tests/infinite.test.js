@@ -184,22 +184,67 @@ test("the descent keeps ticking while the ball is still held (aiming/serving)", 
   assert.ok(E.holding(S, "me"), "the ball is still held; descent never waits on a launch");
 });
 
-test("the descent interval ramps down but never below 2.5s", () => {
+test("Solo's descent keeps accelerating to half a second; multiplayer still floors at 2.5s", () => {
   const { E, S } = infiniteSolo();
-  E.launch(S, "me");
-  S.descent = { t: 8, rows: 10, interval: 8 };
+  const arena = arenaLayout(9 / 16), board = infiniteOpeningBoard("coop", arena, 2);
+  const coop = E.create({ arena, board, players: [{ id: "a", seat: 0 }, { id: "b", seat: 2 }], mode: "coop", lives: 6, infinite: true });
+  const intervalAfter = (state, rows) => { state.descent.t = state.descent.interval; state.descent.rows = rows - 1; E.step(state, 1 / 60); return state.descent.interval; };
+  assert.equal(intervalAfter(S, 11), 8 * Math.pow(.98, 11));
+  assert.equal(intervalAfter(S, 200), .5);
+  assert.equal(intervalAfter(coop, 11), 8 * Math.pow(.97, 11));
+  assert.equal(intervalAfter(coop, 200), 2.5);
+});
+
+test("Solo's wall falls at the same speed on phones and wide screens", () => {
+  const E = brickEngine(() => .5), speed = aspect => {
+    const base = arenaLayout(aspect), arena = { ...base, rows: Math.ceil((526 - base.gridY) / base.cell) };
+    const S = E.create({ arena, board: infiniteOpeningBoard("speed", arena), players: [{ id: "me", seat: 0 }], mode: "solo", infinite: true });
+    return S.CS / S.descent.interval;
+  };
+  assert.ok(Math.abs(speed(16 / 9) - speed(9 / 16)) < 1e-9);
+});
+
+test("reflectors crack halfway down, so an unbreakable row never crushes the player", () => {
+  const { E, S } = infiniteSolo();
+  S.hp.fill(0); S.rowCount.fill(0); S.colCount.fill(0); S.remaining = 0;
+  const half = S.ROWS >> 1, put = r => { S.hp[r * S.COLS] = 4; S.rowCount[r]++; S.colCount[0]++; };
+  put(half - 2); put(half - 1);
+  S.descent.t = S.descent.interval;
   E.step(S, 1 / 60);
-  assert.equal(S.descent.rows, 11);
-  assert.equal(S.descent.interval, Math.max(2.5, 8 * Math.pow(0.97, 11)));
-  assert.ok(S.descent.interval < 8 && S.descent.interval > 2.5);
-  S.descent = { t: 8, rows: 200, interval: 8 };
-  E.step(S, 1 / 60);
-  assert.equal(S.descent.rows, 201);
-  assert.equal(S.descent.interval, 2.5, "the interval floors at 2.5s");
+  assert.equal(S.hp[(half - 1) * S.COLS], 4, "still a reflector above halfway");
+  assert.equal(S.hp[half * S.COLS], 1, "a plain brick from halfway down");
+  assert.ok(S.remaining >= 1);
+});
+
+test("paddle returns fire only while the wall is three rows from the line", () => {
+  for (const [rowsAway, fires] of [[2, true], [5, false]]) {
+    const { E, S } = infiniteSolo();
+    S.hp.fill(0); S.rowCount.fill(0); S.colCount.fill(0);
+    const r = Math.floor((526 - S.GY) / S.CS) - 1 - rowsAway, c = S.COLS >> 1;
+    S.hp[r * S.COLS + c] = 1; S.rowCount[r] = 1; S.colCount[c] = 2; S.hp[c] = 1; S.rowCount[0] = 1; S.remaining = 2;
+    Object.assign(S.balls[0], { held: false, x: S.players[0].c, y: 520, vx: 0, vy: 300 });
+    const ev = []; for (let i = 0; i < 6; i++) ev.push(...E.step(S, 1 / 60));
+    assert.ok(ev.some(e => e.t === "paddle"));
+    assert.equal(ev.some(e => e.t === "beam"), fires, rowsAway + " rows away");
+    assert.equal(S.hp[c], 1, "the top of the wall is out of reach");
+  }
+});
+
+test("Solo Infinite saves balls missed in the first 30 seconds of play", () => {
+  for (const [clock, lives] of [[0, 5], [31, 4]]) {
+    const { E, S } = infiniteSolo();
+    S.clock = clock;
+    S.balls = [{ x: 180, y: 660, vx: 0, vy: 300, owner: "me", source: "me" }];
+    const events = E.step(S, 1 / 60);
+    assert.equal(S.pool, lives);
+    assert.equal(events.some(e => e.t === "saved"), lives === 5);
+    assert.ok(E.holding(S, "me"), "a new ball is ready");
+  }
 });
 
 test("a miss in infinite costs a life but does not lower the court", () => {
   const { E, S } = infiniteSolo();
+  S.clock = 31;
   S.balls = [{ x: 180, y: 660, vx: 0, vy: 300, owner: "me", source: "me" }];
   const events = E.step(S, 1 / 60);
   assert.equal(S.pool, 4, "the life is still lost");

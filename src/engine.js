@@ -50,7 +50,7 @@ function brickEngine(rng=Math.random){
   return d&&d.solo&&mode!=='solo'?PU_BY_ID.slow:d;
  }
  // Edge geometry. Seat 0 is the bottom edge (Solo's paddle), 2 the top, 1 the left and 3 the right.
- const PY=536,PH=7,COMBO_WINDOW=.7,FINALE=.15,MILESTONES=[25,50,100,250,500,1000,2500,5000];
+ const PY=536,PH=7,COMBO_WINDOW=.7,FINALE=.15,BALL_SAVE=30,BEAM_ROWS=10,MILESTONES=[25,50,100,250,500,1000,2500,5000];
  const SIGN={0:1,2:-1,1:1,3:-1};
  const horizontal=seat=>seat===0||seat===2;
  function face(S,seat){return seat===0?PY:seat===2?48:seat===1?14:S.W-14;}
@@ -94,6 +94,7 @@ function brickEngine(rng=Math.random){
     const rows=[];
     for(let r=0;r<a.rows;r++)if(rowCount[r]>0)rows.push(r);
     S.stream={rows,hp:hp.slice(),col:col.slice(),pu:pu.slice()};
+    S.descent.interval=soloInterval(S);
    }
   }
   const ev=[];
@@ -111,6 +112,8 @@ function brickEngine(rng=Math.random){
   p.c=p.target=Math.max(p.pw/2,Math.min(S.W-p.pw/2,x+Math.sign(x-S.W/2)));p.aim=Math.atan2(x-p.c,PY-y);
   for(const b of S.balls)Object.assign(b,heldSpot(S,p));
  }
+ // Solo Infinite keeps speeding up. Taller bricks wait longer, so the wall falls equally fast on every screen.
+ const soloInterval=S=>Math.max(.5,8*Math.pow(.98,S.descent.rows))*Math.max(1,S.CS/6);
  const basePaddle=S=>64*S.CS/6;
  function alive(S,p){return !p.out&&(S.mode==='versus'?p.lives>0:S.pool>0);}
  function active(S,p){return p.online&&alive(S,p);}
@@ -172,8 +175,8 @@ function brickEngine(rng=Math.random){
  function destroyCell(i,owner){if(S.hp[i]>0&&S.hp[i]!==4){S.hp[i]=1;hitCell(i,owner);}}
  function blast(c,r,rad,owner){for(let y=r-rad;y<=r+rad;y++)for(let x=c-rad;x<=c+rad;x++)if(x>=0&&x<S.COLS&&y>=0&&y<S.ROWS)destroyCell(y*S.COLS+x,owner);}
  // Clears every cell in the grid lines under the world band [lo,hi] ('x' = whole columns, 'y' = whole rows).
- function wipeBand(axis,lo,hi,owner){
-  if(axis==='x'){const c0=Math.max(0,colOf(S,lo)),c1=Math.min(S.COLS-1,colOf(S,hi));for(let r=0;r<S.ROWS;r++)for(let c=c0;c<=c1;c++)destroyCell(r*S.COLS+c,owner);}
+ function wipeBand(axis,lo,hi,owner,fromRow=0){
+  if(axis==='x'){const c0=Math.max(0,colOf(S,lo)),c1=Math.min(S.COLS-1,colOf(S,hi));for(let r=fromRow;r<S.ROWS;r++)for(let c=c0;c<=c1;c++)destroyCell(r*S.COLS+c,owner);}
   else{const r0=Math.max(0,rowOf(S,lo)),r1=Math.min(S.ROWS-1,rowOf(S,hi));for(let r=r0;r<=r1;r++)for(let c=0;c<S.COLS;c++)destroyCell(r*S.COLS+c,owner);}
  }
  function wipeLine(axis,k,owner){
@@ -197,6 +200,9 @@ function brickEngine(rng=Math.random){
   S.balls.push(clone);
   owner.mitosisSplits++;
  }
+ // Paddle returns fire a beam up to this height: the ceiling in Classic's last stretch, and only the nearest rows
+ // in Solo Infinite while the wall is three rows from the line. Null while returns do not fire.
+ function beamTop(){return S.finale?S.GY-6:S.stream&&gap(S,0)<=3*S.CS?PY-10-BEAM_ROWS*S.CS:null;}
  let inChain=false;
  function hitCell(i,owner){
   if(S.hp[i]===4)return;
@@ -302,7 +308,8 @@ function brickEngine(rng=Math.random){
        if(horizontal(seat))ny=f-o*BR;else nx=f-o*BR;
        b.owner=p.id;p.score+=2;
        ev.push({t:'paddle',owner:p.id,seat});
-       if(S.finale){const w=p.pw/2;wipeBand('x',q-w,q+w,p.id);ev.push({t:'beam',x:q-w,w:p.pw,c:'#ffd166'});}
+       const top=beamTop();
+       if(top!==null){const w=p.pw/2;wipeBand('x',q-w,q+w,p.id,Math.max(0,rowOf(S,top)));ev.push({t:'beam',x:q-w,w:p.pw,top,c:'#ffd166'});}
        hitPaddle=true;break;
       }
       if(hitPaddle)break;
@@ -371,6 +378,7 @@ function brickEngine(rng=Math.random){
     p.lives=Math.max(0,p.lives-1);ev.push({t:'life',owner:p.id,lives:p.lives});
     if(p.lives>0)serve(S,p,ev);
     else{S.balls=S.balls.filter(b=>!(b.held&&b.source===p.id));ev.push({t:'out',owner:p.id});}
+   }else if(S.stream&&S.clock<BALL_SAVE){serve(S,p,ev);ev.push({t:'saved'});
    }else{
     S.pool--;ev.push({t:'life',owner:p.id,lives:S.pool});
     if(S.pool>0)serve(S,active(S,p)?p:S.players.find(q=>active(S,q)),ev);
@@ -416,6 +424,8 @@ function brickEngine(rng=Math.random){
    S.rowCount[0]++;S.colCount[c]++;
    if(hp!==4){S.remaining++;S.total++;}
   }
+  // Reflectors crack into plain bricks halfway down: an unbreakable row must never be what crushes the player.
+  for(let i=(ROWS>>1)*COLS;i<S.N;i++)if(S.hp[i]===4){S.hp[i]=1;S.remaining++;S.total++;}
   ev.push({t:'board'});
  }
  // Classic and multiplayer keep their current mechanics. Infinite Solo alone
@@ -425,7 +435,7 @@ function brickEngine(rng=Math.random){
   const d=S.descent;d.t+=dt;
   if(d.t<d.interval)return;
   d.t=0;d.rows++;
-  d.interval=Math.max(2.5,8*Math.pow(0.97,d.rows));
+  d.interval=S.stream?soloInterval(S):Math.max(2.5,8*Math.pow(0.97,d.rows));
   if(S.mode==='solo'&&S.seats.length===1&&S.seats[0]===0)scrollSoloInfinite();
   else{
    for(const seat of S.seats)S.crush.target[seat]+=S.CS;
@@ -564,7 +574,7 @@ function brickEngine(rng=Math.random){
  }
  // How far each occupied edge is from being crushed, in world pixels.
  function crushGap(state,seat){S=state;return gap(S,seat);}
- return {PU_SETS,PU_BY_ID,STARTER,puDef,PY,PH,create,step,launch,holding,setAim,setPaddle,paddleAt,predict,crushGap,paddles:(state,p)=>paddles(state,p),face:(state,seat)=>face(state,seat),floorDepth,point:(state,seat,a,d)=>point(state,seat,a,d),toWorld:(state,x,y)=>toWorld(state,x,y)};
+ return {PU_SETS,PU_BY_ID,STARTER,puDef,PY,PH,create,step,launch,holding,setAim,setPaddle,paddleAt,predict,crushGap,beamTop(state){S=state;return beamTop();},paddles:(state,p)=>paddles(state,p),face:(state,seat)=>face(state,seat),floorDepth,point:(state,seat,a,d)=>point(state,seat,a,d),toWorld:(state,x,y)=>toWorld(state,x,y)};
 }
 export {brickEngine};
 export const engineSource=brickEngine.toString();

@@ -524,10 +524,10 @@ function react(e){
     case 'hit': brickNote(((e.c+.5)*CS+GX)/W*1.1-.55); drawCell(e.i); break;
     case 'cell': drawCell(e.i); break;
      case 'board': redrawAll(); break;
-    case 'milestone': floats.push({x: W / 2, y: 300, s: '×' + e.n + ' COMBO!', c: '#fff', t: 1.4, big: 1}); flashW = Math.max(flashW, .35); if (style !== 'clean') shake = Math.max(shake, 6); vib(30); break;
+    case 'milestone': floats = floats.filter(f => !f.big); floats.push({x: W / 2, y: 300, s: '×' + e.n + ' COMBO!', c: '#fff', t: 1.4, big: 1}); flashW = Math.max(flashW, .35); if (style !== 'clean') shake = Math.max(shake, 6); vib(30); break;
     case 'paddle': if (notesThisFrame < 2) blip(98, 0.15, 0.06, 'sine'); squash = 1; break;
     case 'descent': case 'crush': blip(70, .25, .18, 'sine'); if (style !== 'clean') shake = Math.max(shake, 2.5); break;
-    case 'beam': beams.push({...e, t: 1}); if (S.finale) shake = Math.max(shake, 4); break;
+    case 'beam': beams.push({...e, t: 1}); shake = Math.max(shake, 4); break;
     case 'finale': showToast('EVERY RETURN FIRES', 2200); flashW = Math.max(flashW, .35); vib(30); break;
     case 'ring': rings.push({x: e.x, y: e.y, t: 1, R: e.R, c: e.c}); break;
     case 'time': runTime = Math.max(0, runTime + e.ms); break;
@@ -539,6 +539,7 @@ function react(e){
       seq.forEach((s, j) => setTimeout(() => { notesThisFrame = 0; blip(base * Math.pow(2, s / 12), 0.18, 0.15, d.bad ? 'square' : 'triangle'); }, j * 45));
       break;
     }
+    case 'saved': showToast('BALL SAVED', 1100); break;
     case 'life': vib(60); showToast(e.lives + ' ' + (e.lives === 1 ? 'LIFE' : 'LIVES') + ' REMAINING',1100); break;
     case 'end':
       timerOn = false;
@@ -652,17 +653,18 @@ function render(fs = 1){
   }
 
   // effect visuals, under the balls so a beam never hides one
-  if (S.finale && S.status === 'play') {
+  const beamTop = S.status === 'play' ? E.beamTop(S) : null;
+  if (beamTop !== null) {
     ctx.fillStyle = 'rgba(255,209,102,.1)';
-    for (const q of E.paddles(S, me)) ctx.fillRect(q - pw / 2, GY - 6, pw, PY - GY + 6);
+    for (const q of E.paddles(S, me)) ctx.fillRect(q - pw / 2, beamTop, pw, PY - beamTop);
     ctx.font = "8px 'Press Start 2P',monospace"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd166';
-    if (state === 'play') ctx.fillText(remaining + ' LEFT', W / 2, SY - 2);
+    if (S.finale && state === 'play') ctx.fillText(remaining + ' LEFT', W / 2, SY - 2);
   }
   if (fx.sunbeam > 0) { const g = ctx.createLinearGradient(px - 15, 0, px + 15, 0); g.addColorStop(0, 'rgba(255,211,25,0)'); g.addColorStop(.5, 'rgba(255,211,25,.45)'); g.addColorStop(1, 'rgba(255,211,25,0)'); ctx.fillStyle = g; ctx.fillRect(px - 15, GY - 6, 30, PY - GY + 6); }
   for (let k = beams.length - 1; k >= 0; k--) {
     const bm = beams[k]; bm.t -= 0.04 * fs; if (bm.t <= 0) { beams.splice(k, 1); continue; }
     ctx.globalAlpha = bm.t * (introReducedMotion ? .2 : .5); ctx.fillStyle = bm.c;
-    if (bm.w) ctx.fillRect(bm.x, GY - 6, bm.w, PY - GY + 6); else ctx.fillRect(0, bm.y, W, bm.h);
+    if (bm.w) { const top = bm.top ?? GY - 6; ctx.fillRect(bm.x, top, bm.w, PY - top); } else ctx.fillRect(0, bm.y, W, bm.h);
   }
   ctx.globalAlpha = 1;
 
