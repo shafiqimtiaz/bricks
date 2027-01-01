@@ -85,8 +85,7 @@ test("all game screens use pixel type and the same curved CRT glass",()=>{
 });
 
 test("serve prompt tells the player how to aim and launch",()=>{
- assert.match(soloHtml,/AIM ABOVE · TAP TO LAUNCH/);
- assert.match(soloHtml,/DRAG BELOW TO MOVE/);
+ for(const hint of ['TAP TO LAUNCH','DRAG TO MOVE','DRAG ABOVE TO AIM'])assert.ok(soloHtml.includes(`'${hint}'`));
  assert.match(multiHtml,/DRAG AIM · TAP LAUNCH/);
 });
 

@@ -489,7 +489,6 @@ function startBoard(){
   genBoard();
   S = E.create({arena, board, players: [{id: 'me', seat: 0}], mode: 'solo', set: style, lives: MAX_LIVES, daily: isDaily(), maxBalls: MAX_BALLS, infinite: soloMode === 'infinite'});
   me = S.players[0]; hp = S.hp; col = S.col; pu = S.pu;
-  me.c = me.target = Math.max(me.pw / 2, Math.min(W - me.pw / 2, px));
   redrawAll(); syncURL();
   flashes = []; debris = []; floats = []; beams = []; rings = [];
   runTime = 0; timerOn = false;
@@ -596,7 +595,7 @@ function render(fs = 1){
   // starter bricks pulse bright with a soft glow; every other power-up stays secret
   { const pulse = introReducedMotion ? 0 : .5 + .5 * Math.sin(performance.now() / 220);
     ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = introReducedMotion ? 0 : 6 + 10 * pulse;
-    for (let i = (ROWS - 12) * COLS; i < N; i++) if (pu[i] === 11 && hp[i]) {
+    for (let i = 0; i < N; i++) if (pu[i] === 11 && hp[i]) {
       const x = GX + (i % COLS) * CS, y = GY + drop + ((i / COLS) | 0) * CS;
       ctx.globalAlpha = 1; ctx.fillStyle = puDef(11).c; ctx.fillRect(x, y, CS, CS);
       ctx.globalAlpha = .45 + .55 * pulse; ctx.fillStyle = '#fff'; ctx.fillRect(x, y, CS, CS);
@@ -628,7 +627,12 @@ function render(fs = 1){
   ctx.stroke();ctx.restore();
   ctx.fillStyle=controlDrag?'#d9a596':'#7d9a8b';
   for(let x=px-pw/2+1;x<px+pw/2-1;x+=6)ctx.fillRect(x,SZONE+7,2,2);
-  if (state === 'aim') { ctx.font = style === 'clean' ? 'bold 11px ui-monospace,monospace' : "8px 'Press Start 2P',monospace"; ctx.fillStyle = V ? '#9ff3ff' : '#eee'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('AIM ABOVE · TAP TO LAUNCH', W / 2, SY - 34);ctx.fillText('DRAG BELOW TO MOVE',W/2,SY-8); }
+  if (state === 'aim') { ctx.font = style === 'clean' ? 'bold 11px ui-monospace,monospace' : "8px 'Press Start 2P',monospace"; ctx.fillStyle = V ? '#9ff3ff' : '#eee'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('TAP TO LAUNCH', W / 2, SY - 34); if (paddleMoved && !aimMoved) ctx.fillText('DRAG ABOVE TO AIM', W / 2, SY - 8); }
+  else if (state === 'play' && !paddleMoved) {
+    const slide = motion ? 4 * Math.sin(t * 6) : 0;
+    ctx.font = "8px 'Press Start 2P',monospace"; ctx.fillStyle = '#eee'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('DRAG TO MOVE', W / 2, SY + 2); ctx.fillText('<', W / 2 - 64 - slide, SY + 2); ctx.fillText('>', W / 2 + 64 + slide, SY + 2);
+  }
   if (state === 'play') drawPowerStatus(ctx,E.PU_BY_ID,S.fx,me.fx,W,SY-26);
   ctx.save();
   if (style !== 'clean') { ctx.shadowColor = V ? '#01cdfe' : '#ff8a70'; ctx.shadowBlur = 10; }
@@ -711,7 +715,8 @@ function render(fs = 1){
   if (introT > 0) {
     const duration=introBrand?2.4:1.8;introT -= fs / 60;
     const elapsed=duration-introT,a=Math.min(1,introT/.4,elapsed/.25),off=(1-Math.min(1,elapsed/.3))*-60;
-    const top=introBrand?190:210,height=introBrand?116:70;
+    const top=introBrand?190:210,height=introBrand?90:70;
+    ctx.save(); if (soloMode === 'infinite') ctx.translate(0, 110);
     ctx.globalAlpha = a * .8; ctx.fillStyle = V ? '#1a0533' : '#000'; ctx.fillRect(0, top, W, height);
     ctx.globalAlpha = a; ctx.fillStyle = V ? '#ff71ce' : style === 'clean' ? '#fff' : '#ffd166';
     ctx.font = style === 'clean' ? 'bold 22px ui-monospace,monospace' : "16px 'Press Start 2P',monospace";
@@ -720,9 +725,8 @@ function render(fs = 1){
     if(introBrand){
       ctx.fillText('BRICK ROOMS INDUCE',W/2-off,244);
       ctx.fillText('CLAUSTROPHOBIA. KEEP SMILING.',W/2+off,260);
-      ctx.fillText((isDaily()?'DAILY '+seed.slice(1):'SEED '+seed.toUpperCase())+' · '+ARCH_NAMES[archetype].toUpperCase(),W/2-off,280);
     }else ctx.fillText(ARCH_NAMES[archetype].toUpperCase() + (quad ? ' · QUAD' : '') + (soloMode === 'infinite' ? ' · BRICKS KEEP COMING' : ' · LOST LIFE = ONE ROW DOWN'), W / 2 - off, 262);
-    ctx.globalAlpha = 1;
+    ctx.restore(); ctx.globalAlpha = 1;
   }
   if (flashW > 0) { if (motion) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(.2,flashW) + ')'; ctx.fillRect(0, 0, W, H); } flashW *= Math.pow(.9, fs); if (flashW < .01) flashW = 0; }
 
@@ -767,13 +771,16 @@ function toLogical(e){
   return [u * W, v * H];
 }
 // Touching the lower zone never jumps; an independent upper pointer adjusts aim.
+// With the ball in play there is nothing to aim, so the whole court moves the paddle.
+let paddleMoved=false,aimMoved=false;
+const glides=ly=>ly>=SZONE||state==='play';
 let controlDrag=null,aimDrag=null,mouseControlX=null;
 wrap.addEventListener('pointerdown',e=>{
   if(introT>0)introT=0;
   if(e.target.tagName!=='CANVAS'||paused)return;
   if(e.pointerType==='mouse')mouseControlX=null;
   const [,ly]=toLogical(e);
-  if(ly>=SZONE){
+  if(glides(ly)){
     if(controlDrag)return;
     controlDrag={id:e.pointerId,x:e.clientX};
   }else{
@@ -787,24 +794,24 @@ wrap.addEventListener('pointermove',e=>{
   if(controlDrag?.id===e.pointerId){
     const dx=(e.clientX-controlDrag.x)/wrap.getBoundingClientRect().width*W*sensitivity();
     controlDrag.x=e.clientX;
-    if(dx)E.setPaddle(S,'me',Math.max(pw/2,Math.min(W-pw/2,(me.target??px)+(fx.invert>0?-dx:dx))));
+    if(dx){paddleMoved=true;E.setPaddle(S,'me',Math.max(pw/2,Math.min(W-pw/2,(me.target??px)+(fx.invert>0?-dx:dx))));}
     return;
   }
   if(aimDrag?.id===e.pointerId){
     const dx=e.clientX-aimDrag.x;
     if(Math.abs(dx)>8)aimDrag.moved=true;
-    if(aimDrag.moved){E.setAim(S,'me',aimDragAngle(aimDrag.aim,dx,wrap.getBoundingClientRect().width));aimAng=me.aim;}
+    if(aimDrag.moved){aimMoved=true;E.setAim(S,'me',aimDragAngle(aimDrag.aim,dx,wrap.getBoundingClientRect().width));aimAng=me.aim;}
     return;
   }
   if(e.pointerType==='mouse'&&!e.buttons&&!aimDrag&&!controlDrag&&!paused&&e.target.tagName==='CANVAS'){
     const [lx,ly]=toLogical(e);
-    if(ly<SZONE){
+    if(!glides(ly)){
       mouseControlX=null;
-      if(state==='aim'){E.setAim(S,'me',(lx/W-.5)*2.3);aimAng=me.aim;}
+      if(state==='aim'){aimMoved=true;E.setAim(S,'me',Math.atan2(lx-px,Math.max(1,PY-ly)));aimAng=me.aim;}
     }else{
       if(mouseControlX!==null){
         const dx=(e.clientX-mouseControlX)/wrap.getBoundingClientRect().width*W*sensitivity();
-        if(dx)E.setPaddle(S,'me',Math.max(pw/2,Math.min(W-pw/2,(me.target??px)+(fx.invert>0?-dx:dx))));
+        if(dx){paddleMoved=true;E.setPaddle(S,'me',Math.max(pw/2,Math.min(W-pw/2,(me.target??px)+(fx.invert>0?-dx:dx))));}
       }
       mouseControlX=e.clientX;
     }
@@ -835,7 +842,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 window.addEventListener('blur', () => { controlDrag=aimDrag=null;mouseControlX=null; for (const k in keys) keys[k] = false; });
 window.addEventListener('orientationchange', () => { controlDrag=aimDrag=null;mouseControlX=null; });
-setInterval(() => { const d = (fx.invert > 0 ? -14 : 14) * W / 360 * sensitivity(); if (keys.arrowleft || keys.a) E.setPaddle(S, 'me', px - d); if (keys.arrowright || keys.d) E.setPaddle(S, 'me', px + d); if (state === 'aim') { const turn = (keys.arrowup || keys.w ? 1 : 0) - (keys.arrowdown || keys.s ? 1 : 0); if (turn) E.setAim(S, 'me', me.aim + turn * .02); } }, 16);
+setInterval(() => { if (keys.arrowleft || keys.a || keys.arrowright || keys.d) paddleMoved = true; const d = (fx.invert > 0 ? -14 : 14) * W / 360 * sensitivity(); if (keys.arrowleft || keys.a) E.setPaddle(S, 'me', px - d); if (keys.arrowright || keys.d) E.setPaddle(S, 'me', px + d); if (state === 'aim') { const turn = (keys.arrowup || keys.w ? 1 : 0) - (keys.arrowdown || keys.s ? 1 : 0); if (turn) E.setAim(S, 'me', me.aim + turn * .02); } }, 16);
 
 const toast = document.getElementById('toast');
 function showToast(s, ms){ toast.textContent = s; toast.style.opacity = 1; clearTimeout(showToast.t); showToast.t = setTimeout(() => { toast.style.opacity = 0; toast.style.pointerEvents = 'none'; toast.style.userSelect = 'none'; }, ms || 2500); }

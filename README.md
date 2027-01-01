@@ -11,6 +11,8 @@ The BRICKS home screen opens a unified **Lobby** with **Single Player** and **Mu
 
 **Liminal Edition:** During gameplay, the CRT look, animations, and procedural V4 geometry are unchanged; persistent statistics are hidden in the hamburger menu and brief notices appear only on important events. Stereo MIDI-like notes use a subdued hallway reverb. The stage stays centred when menus and results panels open, with no panel-dependent resizing.
 
+Solo opens with the paddle under a pulsing starter brick, so the first tap earns a power-up. While the ball is in play, dragging anywhere on the court moves the paddle; before a serve, dragging above the paddle aims.
+
 **Classic** advances its board only after a lost life; once 15% of the bricks are left, every paddle return fires a beam up the columns above the paddle. It ranks completed runs by **Best Time**. **Infinite** automatically descends every 8 seconds initially and accelerates to a 2.5-second interval; its opening formation uses the same complete V4 pattern and original brick size as Classic, without cropping rows or shrinking the level. The timed crash still creates the increasing pressure. Infinite ranks **Best Score**, calculated by actual break/hit/return points with combo multipliers, and displays bricks broken and maximum combo. The worldwide leaderboard has two tabs; swipe horizontally on touch screens to switch between them. Best Time records remain in `leaderboard_times`, while Best Score records use `leaderboard_scores`. Scores are community-submitted. Player renaming uses an in-game dialog.
 
 ## Pop-song MIDI playback

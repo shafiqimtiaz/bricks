@@ -15,7 +15,7 @@ test("Rain is absent from every power-up set and starter capsule", () => {
     }
   }
   assert.equal(engine.puDef("vintage", 8).id, "slow");
-  assert.equal(engine.puDef("vintage", 11).id, "slow");
+  assert.equal(engine.puDef("vintage", 11).id, "mitosis");
   assert.equal(engine.puDef("vintage", 11, "versus").id, "slow");
 });
 
