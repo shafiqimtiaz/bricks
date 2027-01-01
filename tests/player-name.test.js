@@ -12,8 +12,8 @@ test("only confirmed player names persist across Solo and Multiplayer", () => {
 });
 
 test("scored matches request an identity but unscored ones do not", () => {
- assert.match(soloHtml, /mode==='clear'\|\|mode==='over'&&lastScore>0\)\)openNameModal\(true\)/);
- assert.match(soloHtml, /if\(lastScore<1\|\|!myName\)return;/);
+ assert.match(soloHtml, /P\('pname'\)\.onclick=\(\)=>openNameModal\(!myName\)/);
+ assert.match(soloHtml, /if\(lastScore>0&&myName\)try/);
  assert.match(soloHtml, /showPanel\('clear'\);\s*if\(!myName\)return;/);
  assert.match(multiHtml, /s.status==="finished"&&me.score>0&&!profileName/);
  assert.match(multiHtml, /lastPromptedRound!==completed/);
