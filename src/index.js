@@ -75,6 +75,10 @@ async function api(req,env,url){
  }
  return json({error:'Method not allowed'},405);
 }
+function challengePreview(url){
+ const beat=Number(url.searchParams.get('beat'));
+ return Number.isSafeInteger(beat)&&beat>0?['Can you beat '+beat.toLocaleString('en')+' in BRICKS?','Same board, same bricks. One tap to play.']:[];
+}
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
  if(path==='/multiplayer'||path==='/multiplayer/'||/^\/multiplayer\/[A-Z2-9]{6}\/?$/i.test(path)){const u=new URL(req.url);u.pathname='/';return multiplayer.fetch(new Request(u,req),env);}
@@ -84,7 +88,7 @@ export default {async fetch(req,env){
  if(path==='/manifest.webmanifest')return new Response(req.method==='HEAD'?null:manifest,{headers:{'content-type':'application/manifest+json; charset=utf-8','cache-control':'public, max-age=3600','x-content-type-options':'nosniff'}});
  if(path==='/sw.js')return new Response(req.method==='HEAD'?null:serviceWorker,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-cache','service-worker-allowed':'/','x-content-type-options':'nosniff'}});
  if(Object.hasOwn(icons,path))return new Response(req.method==='HEAD'?null:Uint8Array.from(atob(icons[path]),c=>c.charCodeAt(0)),{headers:{'content-type':'image/png','cache-control':'public, max-age=86400','x-content-type-options':'nosniff'}});
- if(path==='/'||path==='/index.html')return new Response(req.method==='HEAD'?null:withPwa(GAME.replace('<script>','<script>\n'+soloCoreSource+'\n'+engineSource+'\n')),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-cache'}});
+ if(path==='/'||path==='/index.html')return new Response(req.method==='HEAD'?null:withPwa(GAME.replace('<script>','<script>\n'+soloCoreSource+'\n'+engineSource+'\n'),...challengePreview(url)),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-cache'}});
  if(path==='/leaderboard'||path==='/leaderboard/')return new Response(req.method==='HEAD'?null:withPwa(LEADERBOARD),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-cache'}});
  return new Response('Not found',{status:404});
 }};

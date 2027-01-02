@@ -18,8 +18,26 @@ const PWA_HEAD = [
   '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script>'
 ].join("\n");
 
-export function withPwa(html) {
+const SITE = "https://bricks.shafq.dev";
+
+// What a chat or social app shows for a link to the page.
+function previewHead(title, description) {
+  return [
+    `<meta name="description" content="${description}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="BRICKS">`,
+    `<meta property="og:title" content="${title}">`,
+    `<meta property="og:description" content="${description}">`,
+    `<meta property="og:image" content="${SITE}/preview.png">`,
+    `<meta property="og:image:width" content="1200">`,
+    `<meta property="og:image:height" content="630">`,
+    `<meta property="og:image:alt" content="A wall of glowing bricks on an old screen, and the word BRICKS">`,
+    `<meta name="twitter:card" content="summary_large_image">`
+  ].join("\n");
+}
+
+export function withPwa(html, title = "BRICKS", description = "Break the wall. Every brick plays a note. Free, in your browser.") {
   const theme = html.includes('name="theme-color"') ? '' : '<meta name="theme-color" content="#050607">\n';
-  return withDesign(html.replace("</head>", theme + PWA_HEAD + "\n</head>"));
+  return withDesign(html.replace("</head>", theme + previewHead(title, description) + "\n" + PWA_HEAD + "\n</head>"));
 }
 
