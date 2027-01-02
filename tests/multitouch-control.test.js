@@ -73,14 +73,14 @@ test("multiplayer: aim and paddle respond to separate concurrent touches on the 
     getBoundingClientRect() { return { width: 360 }; },
     setPointerCapture(id) { captured.push(id); },
   };
-  let aim = 0, launches = 0;
+  let aim = 0, launches = 0, serving = true;
   const getPosition = new Function("cv", "gcv", "state", "$", "audioInit", "boardPointer", "viewH",
-    "viewW", "sensitivity", "setAim", "aimDragAngle", "launch",
+    "viewW", "sensitivity", "setAim", "aimDragAngle", "launch", "holdingServe",
     "let localPos=.5,drag=null,aimAng=0;const send=pos=>{localPos=pos;};" +
     multiHtml.slice(start, end) + "return () => localPos;"
   )(canvas, canvas, { status: "playing" }, () => ({ hidden: true }), () => {},
     event => ({ x: event.clientX, y: event.clientY }), 640, 360, () => .65,
-    angle => { aim = angle; }, (startAim, dx, width) => startAim + dx / width * 2.3, () => launches++);
+    angle => { aim = angle; }, (startAim, dx, width) => startAim + dx / width * 2.3, () => launches++, () => serving);
   const e = (id, x, y, pointerType = "touch") =>
     ({ pointerId: id, currentTarget: canvas, clientX: x, clientY: y, pointerType,
       buttons: pointerType === "mouse" ? 0 : 1 });
@@ -116,4 +116,11 @@ test("multiplayer: aim and paddle respond to separate concurrent touches on the 
   listeners.pointerdown(e(44, 100, 180));
   listeners.pointerup(e(44, 100, 180));
   assert.equal(launches, 1);
+  serving = false;
+  const before = getPosition(), aimed = aim;
+  listeners.pointerdown(e(33, 100, 160));
+  listeners.pointermove(e(33, 50, 160));
+  assert.ok(getPosition() < before, "with the ball in play, dragging on the board moves the paddle");
+  near(aim, aimed);
+  listeners.pointerup(e(33, 50, 160));
 });

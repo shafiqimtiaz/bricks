@@ -95,7 +95,7 @@ export class BrickRoom extends DurableObject{
   const r=this.room,S=r.sim,live=this.liveIds(),idx=new Map(r.players.map((p,i)=>[p.id,i])),at=id=>idx.get(id)??-1;
   const [lo,hi]=[40,544],edge=seat=>seat===0||seat===2?r.arena.width/2:(lo+hi)/2,pw=64*r.arena.cell/6;
   const state={code:r.code,status:r.status,hostId:r.hostId,round:r.round||0,arena:r.arena,seed:r.seed,generatorVersion:4,mode:r.mode||"versus",set:r.set||"vintage",
-   startedAt:r.startedAt,now:Date.now(),result:r.result||null,
+   startedAt:r.startedAt,now:Date.now(),result:r.result||null,played:S?.mode,
    elapsed:r.startedAt?Math.max(0,Math.floor((((r.status==="finished"&&r.finishedAt)||Date.now())-r.startedAt)/1000)):0,
    players:r.players.map(p=>{
     const sp=S&&S.players.find(q=>q.id===p.id),o={id:p.id,name:p.name,seat:p.seat,online:live.has(p.id)};
