@@ -167,7 +167,7 @@ test("the top paddle deflects toward the side it was hit on, as that player sees
   assert.ok(S.balls[0].vy > 0 && S.balls[0].vx < 0, "own right-hand hit goes to the world's -x and back down");
 });
 
-test("versus: whoever misses loses a life and serves, even when the ball was someone else's", () => {
+test("versus: whoever misses loses a life, and whoever is left without a ball serves", () => {
   const room = makeRoom(server, "versus", 2), S = room.sim, inst = roomInstance(server, room);
   S.balls = [topMiss("p0"), farBall("p1")];
   run(inst, .4);
@@ -175,8 +175,19 @@ test("versus: whoever misses loses a life and serves, even when the ball was som
   assert.equal(player(room, "p0").lives, 6);
   const held = S.balls.filter(b => b.held);
   assert.equal(held.length, 1);
-  assert.equal(held[0].source, "p1");
+  assert.equal(held[0].source, "p0", "p1 still has a ball of their own");
   assert.equal(S.balls.length, 2, "one ball per player is kept");
+  S.balls = [topMiss("p1"), farBall("p0")];
+  run(inst, .4);
+  assert.equal(S.balls.find(b => b.held).source, "p1");
+});
+
+test("versus: another player's extra balls never leave someone without a ball", () => {
+  const room = makeRoom(server, "versus", 2), S = room.sim, inst = roomInstance(server, room);
+  S.balls = [topMiss("p0"), farBall("p1"), farBall("p1")];
+  run(inst, .4);
+  assert.deepEqual(S.players.map(p => p.lives), [6, 6]);
+  assert.equal(S.balls.find(b => b.held).source, "p0");
 });
 
 test("versus: a miss lowers the crusher only toward the misser's edge", () => {
@@ -225,7 +236,7 @@ test("coop shares one pool of lives and the misser serves; all out ends the roun
 test("versus: the last player standing wins and the ending is in the snapshot", () => {
   const room = makeRoom(server, "versus", 2), S = room.sim, inst = roomInstance(server, room);
   player(room, "p1").lives = 1;
-  S.balls = [topMiss("p0"), farBall("p0")];
+  S.balls = [topMiss("p0"), farBall("p1")];
   run(inst, .4);
   assert.equal(room.status, "finished");
   assert.deepEqual(room.result, { reason: "last", winner: "p0" });
