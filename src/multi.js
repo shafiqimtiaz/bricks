@@ -262,7 +262,7 @@ export class BrickRoom extends DurableObject{
 function fxOf(o){const f={};for(const k in o)if(o[k]>0)f[k]=num(o[k]);return f;}
 function newCode(){const bytes=new Uint8Array(6);crypto.getRandomValues(bytes);return Array.from(bytes,n=>ABC[n%ABC.length]).join("");}
 function sameOrigin(request){const origin=request.headers.get("origin");return !origin||origin===new URL(request.url).origin;}
-function htmlResponse(html){return new Response(withPwa(html),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-cache","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY"}});}
+function htmlResponse(html){return new Response(withPwa(html,"Play BRICKS with me","Up to four paddles around one wall. Open the link to join."),{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-cache","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY"}});}
 
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;

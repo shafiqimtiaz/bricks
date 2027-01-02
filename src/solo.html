@@ -298,6 +298,7 @@ function syncURL(){try{
  const url=new URL(location.href);
  url.searchParams.delete('v');
  url.searchParams.set('mode',soloMode);
+ if(rival())url.searchParams.set('beat',rival());else url.searchParams.delete('beat');
  url.hash=seed;history.replaceState(null,'',url.pathname+url.search+url.hash);
 }catch(e){}}
 window.addEventListener('hashchange',()=>{
@@ -461,6 +462,10 @@ let soloMode = 'solo';
 try { if (localStorage.getItem(SOLO_MODE_KEY) === 'infinite') soloMode = 'infinite'; } catch (e) {}
 const incomingMode = new URLSearchParams(location.search).get('mode');
 if (incomingMode === 'solo' || incomingMode === 'infinite') soloMode = incomingMode;
+// A challenge link carries the score to beat on its own board.
+const beat = Number(new URLSearchParams(location.search).get('beat'));
+const challenge = hm && Number.isSafeInteger(beat) && beat > 0 ? {seed, mode: soloMode, score: beat} : null;
+const rival = () => challenge && challenge.seed === seed && challenge.mode === soloMode ? challenge.score : 0;
 let lives = MAX_LIVES, runTime = 0, timerOn = false, paused = false;
 function syncArena(){
   const base = isDaily()?arenaLayout():lockedArena||arenaLayout(window.innerWidth / window.innerHeight);
@@ -495,8 +500,8 @@ function startBoard(){
   redrawAll(); syncURL();
   flashes = []; debris = []; floats = []; beams = []; rings = [];
   runTime = 0; timerOn = false;
-  goal = Number(isDaily() ? localHighScores[boardId()] : modeBest[soloMode]) || 0; beaten = false;
-  introBrand=brandIntroPending;brandIntroPending=false;
+  goal = rival() || Number(isDaily() ? localHighScores[boardId()] : modeBest[soloMode]) || 0; beaten = false;
+  introBrand=brandIntroPending&&!rival();brandIntroPending=false;
   if(introBrand){try{localStorage.setItem(BRAND_INTRO_SEEN_KEY,'1');}catch(e){}}
   introT = introReducedMotion?0:introBrand?2.4:1.8; conf = []; crushed = false; lossT = 0;
   clearTimeout(endTimer); endTimer = 0;
@@ -513,7 +518,7 @@ function showMsg(s){ msgText = s; }
 function update(dt){
   for (const e of E.step(S, dt)) react(e);
   sync();
-  if (goal && !beaten && Math.round(me.brickScore) > goal) { beaten = true; banner('NEW BEST!'); [0, 4, 7, 12].forEach((s, j) => blip(523 * Math.pow(2, s / 12), .14, .25 + j * .1)); vib([30, 30, 60]); }
+  if (goal && !beaten && Math.round(me.brickScore) > goal) { beaten = true; banner(rival() ? 'YOU BEAT IT!' : 'NEW BEST!'); [0, 4, 7, 12].forEach((s, j) => blip(523 * Math.pow(2, s / 12), .14, .25 + j * .1)); vib([30, 30, 60]); }
 }
 function banner(s){ floats = floats.filter(f => !f.big); floats.push({x: W / 2, y: 300, s, c: '#fff', t: 1.4, big: 1}); }
 function burst(x, y, n, c){
@@ -742,7 +747,7 @@ function render(fs = 1){
     ctx.globalAlpha = a * .8; ctx.fillStyle = V ? '#1a0533' : '#000'; ctx.fillRect(0, top, W, height);
     ctx.globalAlpha = a; ctx.fillStyle = V ? '#ff71ce' : style === 'clean' ? '#fff' : '#ffd166';
     ctx.font = style === 'clean' ? 'bold 22px ui-monospace,monospace' : "16px 'Press Start 2P',monospace";
-    ctx.fillText(introBrand?'BRICKS':isDaily() ? 'DAILY CHALLENGE' : 'SEED ' + seed.toUpperCase(), W / 2 + off, introBrand?220:236);
+    ctx.fillText(introBrand?'BRICKS':rival() ? 'BEAT ' + rival().toLocaleString() : isDaily() ? 'DAILY CHALLENGE' : 'SEED ' + seed.toUpperCase(), W / 2 + off, introBrand?220:236);
     ctx.font = style === 'clean' ? '11px ui-monospace,monospace' : "7px 'Press Start 2P',monospace"; ctx.fillStyle = V ? '#9ff3ff' : '#ccc';
     if(introBrand){
       ctx.fillText('BRICK ROOMS INDUCE',W/2-off,244);
@@ -766,7 +771,7 @@ function render(fs = 1){
   setText(hudLvl, isDaily() ? 'DAILY' : 'SEED ' + seed);
   if (hudLives.shown !== lives) { hudLives.shown = lives; const top = Math.max(MAX_LIVES, lives); let pips = ''; for (let k = 0; k < top; k++) pips += k < lives ? '<i></i>' : '<i class="off"></i>'; hudLives.innerHTML = pips; hudLives.setAttribute('aria-label', lives + ' lives'); }
   setText(hudTmr, fmtTime(runTime));
-  setText(document.getElementById('score'),'SCORE '+Math.round(me.brickScore).toLocaleString()+(beaten?' · NEW BEST':goal?' · BEST '+goal.toLocaleString():''));
+  setText(document.getElementById('score'),'SCORE '+Math.round(me.brickScore).toLocaleString()+(beaten?rival()?' · BEATEN':' · NEW BEST':goal?(rival()?' · BEAT ':' · BEST ')+goal.toLocaleString():''));
   document.getElementById('dailyNow').hidden = state !== 'aim' || timerOn || isDaily();
   setText(document.getElementById('hudStatus'), seed.toUpperCase()+' · '+lives+' LIVES · '+fmtTime(runTime));
   const cleared = total ? Math.round(1000 * (1 - remaining / total)) / 1000 : 0;
@@ -869,10 +874,11 @@ setInterval(() => { if (keys.arrowleft || keys.a || keys.arrowright || keys.d) p
 
 const toast = document.getElementById('toast');
 function showToast(s, ms){ toast.textContent = s; toast.style.opacity = 1; clearTimeout(showToast.t); showToast.t = setTimeout(() => { toast.style.opacity = 0; toast.style.pointerEvents = 'none'; toast.style.userSelect = 'none'; }, ms || 2500); }
-const shareURL = () => {
+const shareURL = score => {
   const url = new URL(location.origin + location.pathname);
   url.searchParams.set('arena', String(W));
   url.searchParams.set('mode', soloMode);
+  if (score) url.searchParams.set('beat', score);
   url.hash = seed;
   return url.href;
 };
@@ -880,7 +886,16 @@ async function copyText(t, ok){
   try { await navigator.clipboard.writeText(t); showToast(ok); }
   catch(e) { showToast(t, 8000); toast.style.pointerEvents = 'auto'; toast.style.userSelect = 'text'; }
 }
-document.getElementById('share').onclick = () => { syncURL(); copyText(shareURL(), 'board link copied'); };
+// Phones get their own share sheet; elsewhere the text is copied.
+async function share(text, ok, image){
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) try {
+    const files = image ? [new File([await image()], 'bricks.png', {type: 'image/png'})] : [];
+    await navigator.share(files.length && navigator.canShare?.({files}) ? {text, files} : {text});
+    return;
+  } catch(e) { if (e.name === 'AbortError') return; }
+  copyText(text, ok);
+}
+document.getElementById('share').onclick = () => { syncURL(); share(shareURL(), 'board link copied'); };
 const todaySeed = () => 'd' + new Date().toISOString().slice(0,10).replace(/-/g,'');
 for (const id of ['daily', 'dailyNow', 'pdaily']) document.getElementById(id).onclick = () => { seed = todaySeed(); startBoard(); };
 document.getElementById('newb').onclick = () => { newBoard(); showToast('new seed ' + seed); };
@@ -977,7 +992,7 @@ function renderPanel(){
   P('pmodeInf').hidden=soloMode==='infinite';P('pmodeCls').hidden=soloMode!=='infinite';
   setLinks();
   P('plist').replaceChildren();
-  emptyBoard(!goal?'FIRST SCORE SET':lastScore>goal?'NEW BEST · WAS '+goal.toLocaleString():'BEST '+goal.toLocaleString()+' · '+(goal-lastScore).toLocaleString()+' SHORT');
+  emptyBoard(rival()?(lastScore>goal?'CHALLENGE BEATEN · BY '+(lastScore-goal).toLocaleString():'CHALLENGE '+goal.toLocaleString()+' · '+(goal-lastScore).toLocaleString()+' SHORT'):!goal?'FIRST SCORE SET':lastScore>goal?'NEW BEST · WAS '+goal.toLocaleString():'BEST '+goal.toLocaleString()+' · '+(goal-lastScore).toLocaleString()+' SHORT');
   if(isDaily())renderDaily();
   return;
  }
@@ -1056,11 +1071,36 @@ function setSoloMode(mode){
 P('pmodeInf').onclick=()=>{setSoloMode('infinite');newBoard();};
 P('pmodeCls').onclick=()=>{setSoloMode('solo');newBoard();};
 setSoloMode(soloMode);
+function resultImage(){
+ const im=document.createElement('canvas');im.width=1080;im.height=1350;
+ const c=im.getContext('2d'),cleared=panelMode==='clear';
+ c.textAlign='center';
+ const line=(s,y,size,color)=>{c.fillStyle=color;c.font=size+"px 'Press Start 2P',monospace";c.fillText(s,540,y,980);};
+ line('BRICKS',130,64,'#e8f5ed');
+ line(P('ptitle').textContent,195,24,'#8fb3a2');
+ // Infinite's wall has moved on from its opening, so only Classic shows what was broken.
+ const wall=Array.from(hp,(life,i)=>life||(soloMode==='infinite'?0:Number(board.hp[i])));
+ const rows=Math.ceil((wall.findLastIndex(life=>life)+1)/COLS);
+ const size=Math.min(960/COLS,750/rows),x=540-size*COLS/2,y=605-size*rows/2;
+ for(const [i,life] of wall.entries()){
+  c.globalAlpha=hp[i]||cleared?1:.16;
+  drawBrickTile(c,x+i%COLS*size,y+(i/COLS|0)*size,size,life,col[i],palette,wallCols);
+ }
+ c.globalAlpha=1;
+ line(lastScore.toLocaleString(),1110,84,'#ff8f7d');
+ line('CAN YOU BEAT IT?',1190,34,'#e8f5ed');
+ line('bricks.shafq.dev',1270,24,'#8fb3a2');
+ c.fillStyle='#0003';
+ for(let y=0;y<1350;y+=6)c.fillRect(0,y,1080,2);
+ // The tiles clear what is under them, so the background goes in last.
+ c.globalCompositeOperation='destination-over';c.fillStyle='#090f0d';c.fillRect(0,0,1080,1350);
+ return new Promise(done=>im.toBlob(done,'image/png'));
+}
 P('pbrag').onclick=()=>{
- const t='BRICKS · '+(soloMode==='infinite'?'INFINITE':'CLASSIC')+' · SEED '+seed.toUpperCase()
-  +'\nSCORE '+lastScore+' · '+lastBricks+' BRICKS · '+lastCombo+' MAX COMBO'
-  +'\nCHALLENGE '+shareURL();
- copyText(t,'Challenge copied');
+ const t='BRICKS · '+(soloMode==='infinite'?'INFINITE':'CLASSIC')
+  +'\n'+lastScore.toLocaleString()+' PTS · '+lastBricks+' BRICKS · CAN YOU BEAT IT?'
+  +'\n'+shareURL(lastScore);
+ share(t,'Challenge copied',resultImage);
 };
 P('top').onclick=()=>{location.href='/leaderboard?metric='+(isDaily()?'daily':soloMode==='infinite'?'score':'time')+'&arena='+W+'&seed='+encodeURIComponent(seed);};
 function syncPause(){ paused = !P('hudMenu').hidden || !P('panel').hidden; if(paused)brickMusic.clearQueue(); }

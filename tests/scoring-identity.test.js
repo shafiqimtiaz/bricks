@@ -70,18 +70,19 @@ test("multiplayer room saves only confirmed named players and records later conf
 });
 
 test("result sharing preserves seed and mode without sharing player identity",()=>{
- const source=soloHtml.match(/const shareURL = \(\) => \{[\s\S]*?\n\};/)?.[0];
+ const source=soloHtml.match(/const shareURL = score => \{[\s\S]*?\n\};/)?.[0];
  assert.ok(source);
- const share=new Function("location","W","seed","soloMode",source+"\nreturn shareURL();");
+ const share=new Function("location","W","seed","soloMode",source+"\nreturn shareURL(1234);");
  for(const mode of ["solo","infinite"]){
   const url=new URL(share({origin:"https://bricks.shafq.dev",pathname:"/"},360,"abc123",mode));
   assert.equal(url.searchParams.get("mode"),mode);
   assert.equal(url.searchParams.get("arena"),"360");
   assert.equal(url.hash,"#abc123");
-  assert.doesNotMatch(url.href,/player|name|identity|score=/i);
+  assert.equal(url.searchParams.get("beat"),"1234");
+  assert.doesNotMatch(url.href,/player|name|identity/i);
  }
  assert.match(soloHtml,/incomingMode === 'solo' \|\| incomingMode === 'infinite'/);
  assert.match(soloHtml,/P\('pretry'\)\.onclick=\(\)=>\{startBoard\(\);introT=0;\}/);
  assert.match(soloHtml,/P\('pnext'\)\.onclick=\(\)=>newBoard\(\)/);
- assert.match(soloHtml,/lastScore\+' · '\+lastBricks/);
+ assert.match(soloHtml,/lastScore\.toLocaleString\(\)\+' PTS · '\+lastBricks/);
 });

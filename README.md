@@ -79,6 +79,7 @@ Do not change, clear, or recreate these resources as part of app deployment. `sc
 - `src/multiplayer.html` — the multiplayer lobby and game client
 - `src/game-core.js` — shared physics helpers, the legacy board generator, player camera, stage layout, brick art and sound. The pages are imported as text and shared functions are injected when served.
 - `src/level-v4.js` — mirrored procedural geometry overlay: reflector channels, usable entrances, and rare bounded domino reactions, built on the original eight geometric families.
+- `public/preview.png` — the picture chats show for a BRICKS link; its title and text come from `src/pwa.js`
 - `docs/MULTIPLAYER_REDESIGN.md` — shared-board implementation, accepted layout and remaining TypeScript/physics parity tasks
 
 The future TypeScript migration is described in the design document, not implemented by this build-system change.

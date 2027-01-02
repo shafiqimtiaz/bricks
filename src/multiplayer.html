@@ -1146,9 +1146,12 @@ $("nicknameForm").addEventListener("submit",async event=>{
 });
 for(const [id,mode] of [["modeCoop","coop"],["modeVersus","versus"],["modeInfinite","infinite"]])$(id).addEventListener("click",async()=>{try{await request("/"+roomCode+"/action",{action:"mode",mode});}catch(e){$("finishText").textContent=e.message;}});
 $("start").addEventListener("click",async()=>{try{await request("/"+roomCode+"/action",{action:"start"});}catch(e){$("finishText").textContent=e.message;}});
+const SHARES=navigator.share&&matchMedia("(pointer:coarse)").matches;
+if(SHARES)$("copy").textContent="INVITE";
 $("copy").addEventListener("click",async()=>{
  const url=location.origin+"/multiplayer/"+roomCode;
- try{await navigator.clipboard.writeText(url);$("copy").textContent="COPIED";setTimeout(()=>$("copy").textContent="COPY LINK",1800);}
+ if(SHARES)try{await navigator.share({text:"Play BRICKS with me\n"+url});return;}catch(e){if(e.name==="AbortError")return;}
+ try{await navigator.clipboard.writeText(url);$("copy").textContent="COPIED";setTimeout(()=>$("copy").textContent=SHARES?"INVITE":"COPY LINK",1800);}
  catch{window.prompt("Copy this invite:",url);}
 });
 $("sound").addEventListener("click",()=>{soundOn=!soundOn;if(!soundOn)brickMusic.clearQueue();$("sound").textContent="SOUND "+(soundOn?"ON":"OFF");$("sound").setAttribute("aria-pressed",String(soundOn));if(soundOn)audioInit();});
