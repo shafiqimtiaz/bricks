@@ -399,14 +399,15 @@ try{const saved=localStorage.getItem(SENS_KEY);if(['0','1','2'].includes(saved))
 const sensitivity=()=>SENS_VALUES[sensitivityLevel];
 const API=location.pathname.startsWith("/multiplayer")?"/api/multiplayer/rooms":"/api/rooms";
 let aimAng=0,heldBefore=false,drag=null;
-let roomCode="",you="",state=null,socket=null,closed=false,retry=null,frame=0,lastStateAt=0,localPos=.5,inputSeq=0;
+let roomCode="",you="",state=null,socket=null,closed=false,retry=null,frame=0,localPos=.5,inputSeq=0;
 let arena=arenaLayout(window.innerWidth/window.innerHeight),view=boardView(arena,0),clock=0,lastFrame=0;
-const serverNow=()=>Date.now()+clock,shownC={},held={};
+const serverNow=()=>performance.now()+clock,shownC={},held={};
 // The room's rules are Solo's: the same engine runs here for the aim path, paddle geometry and power-up tables.
 const E=brickEngine();
 const ARCH_NAMES=['nested','rings','chambers','lattice','bands','mosaic','organic','spiral','needle','prison','domino','serpent','jackpot','twins','needle','prison','domino','serpent','jackpot','twins'];
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 // ---------- canvas ----------
-const wrap = document.getElementById('wrap'), cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const wrap = document.getElementById('wrap'), cv = document.getElementById('c'), ctx = cv.getContext('2d', {alpha: false});
 let scaleX = 1, scaleY = 1;
 const gcv = document.getElementById('g');
 const style = 'vintage';
@@ -416,7 +417,7 @@ try {
   gl = gcv.getContext('webgl', {antialias: false, alpha: false});
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
   const pr = gl.createProgram();
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}'));
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x,-p.y)*.5+.5;gl_Position=vec4(p,0.,1.);}'));
   gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision mediump float;uniform sampler2D t;uniform float k,ch,vg,br;varying vec2 v;
 void main(){vec2 c=v*2.-1.;c*=1.+k*c.yx*c.yx;vec2 uv=c*.5+.5;
 if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
@@ -430,7 +431,6 @@ gl_FragColor=vec4(col,1.);}`));
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   glTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, glTex);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
   for (const n of ['k', 'ch', 'vg', 'br']) glU[n] = gl.getUniformLocation(pr, n);
 } catch(e) { gl = null; }
@@ -499,7 +499,7 @@ let soundOn=true,soundKit=null,notesThisFrame=0;
 const brickMusic=createBrickMusic();
 function clearFx(){sparks=[];rings=[];beams=[];floats=[];}
 function sparkle(b){
- if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(reducedMotion.matches)return;
  const c=(style==="vapor"?state?.board?.vaporPalette:state?.board?.palette)?.[b.c]||colors[b.c%4];const x=b.x,y=b.y;
  rings.push({x,y,r:2,t:1,c});
  for(let i=0;i<2;i++){const a=Math.random()*Math.PI*2,v=35+Math.random()*105;sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:.6+Math.random()*.5,c});}
@@ -582,7 +582,7 @@ function beep(pan=0){brickMusic.hit(soundOn?soundKit:null,pan);}
 async function enter(code,id){
  const result=await request("/"+code+"/state");
  clearTimeout(retry);retry=null;socket?.close();socket=null;
- closed=false;roomCode=code;you=result.you||id||"";state=null;tilesFull=true;hpArr=null;clearFx();
+ closed=false;clock=-Infinity;roomCode=code;you=result.you||id||"";state=null;tilesFull=true;hpArr=null;clearFx();
 
  $("nicknameForm").hidden=true;$("intro").hidden=true;$("room").hidden=false;$("roomCode").textContent=code;
  document.activeElement?.blur?.();
@@ -647,7 +647,7 @@ function react(s,e,mine){
   case"hit":{const w=cellWorld(s,e.i);beep(((viewPoint(view,w.x,w.y).x/viewW)*2-1)*.5);break;}
   case"paddle":if(own){
    if(notesThisFrame<2)blip(165,.13,.08,"triangle");
-   if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches)paddlePulse=1;
+   if(!reducedMotion.matches)paddlePulse=1;
   }break;
   case"descent":case"crush":blip(70,.25,.18,"sine");break;
   case"beam":beams.push({...e,t:1});break;
@@ -663,15 +663,18 @@ let popAt=null;
 function buildSim(s){
  const bi=s.board||{},[kx,bx,ky,by]=s.crush;
  return {W,H,wx:arena.square?6:0,CS:GRID_SIZE,COLS:GRID_COLS,ROWS:GRID_ROWS,GX:GRID_X,GY:GRID_Y,BR:GRID_SIZE*.45,speed:ballSpeed(arena),mode:s.mode,pool:s.players[0]?.lives||0,
-  hp:hpArr,col:colArr,crush:{kx,bx,ky,by},fx:s.fx,
+  hp:hpArr,col:colArr,crush:{kx,bx,ky,by},fx:{...s.fx,wobble:0},
   players:s.players.map(p=>({id:p.id,seat:p.seat,online:p.online,out:!!p.out,lives:p.lives,fx:p.fx,c:p.c,pw:p.pw,aim:0})),
-  balls:s.balls.map(b=>({x:b[0],y:b[1],vx:b[2],vy:b[3],source:s.players[b[4]]?.id,held:!!b[5]}))};
+  balls:s.balls.map(b=>({x:b[0],y:b[1],vx:b[2],vy:b[3],source:s.players[b[4]]?.id,held:!!b[5]})),
+  pups:s.pups.map(u=>({x:u[0],y:u[1],k:u[2],owner:s.players[u[3]]?.id})),lasers:s.lasers.map(l=>({x:l[0],y:l[1],seat:l[2]})),
+  misses:[],maxBalls:0,ahead:0};
 }
 function accept(s){
  if(!s)return;
  popAt=null;
  if(s.arena && (s.arena.width!==W||s.arena.rows!==GRID_ROWS||!!s.arena.square!==!!arena.square))adoptArena(s.arena);
- if(typeof s.now==="number")clock=s.now-Date.now();
+ // The fastest update sets the clock, so one that arrives late does not jolt the balls.
+ if(typeof s.now==="number")clock=Math.max(s.now-performance.now(),clock-1);
  const previous=state,sameRound=!!previous&&previous.code===s.code&&previous.round===s.round;
  if(!sameRound){
   brickMusic.clearQueue();clearFx();tilesFull=true;localPos=.5;paddlePulse=0;clearTimeout(toastTimeout);$("toast").classList.remove("visible");
@@ -691,7 +694,7 @@ function accept(s){
  if(s.board?.hp){board=s.board;hpArr=Uint8Array.from(s.board.hp,c=>c.charCodeAt(0)-48);colArr=Uint8Array.from(s.board.colors,c=>parseInt(c,16));tilesFull=true;}
  else if(s.board?.cells&&hpArr)for(let k=0;k<s.board.cells.length;k+=2){hpArr[s.board.cells[k]]=s.board.cells[k+1];dirty.push(s.board.cells[k]);}
  s.board=board;
-  state=s;lastStateAt=performance.now();if(s.status==="finished")brickMusic.clearQueue();
+  state=s;if(s.status==="finished")brickMusic.clearQueue();
  sim=hpArr?buildSim(s):null;
  if(previous?.players.find(p=>p.id===you)?.seat!==s.players.find(p=>p.id===you)?.seat)resize();
  for(const e of s.events||[])react(s,e);
@@ -907,6 +910,11 @@ function draw(now){
    ctx.restore();
   }
  }
+ if(live&&sim){
+  const ahead=Math.min((serverNow()-s.now)/1000,.15),player=sim.players.find(p=>p.id===you);
+  if(player&&mine!==null)player.c=mine;
+  if(ahead>sim.ahead){E.glide(sim,ahead-sim.ahead);sim.ahead=ahead;}
+ }
  // The serve's aim path starts at the spot in front of your paddle, wherever your finger has taken it.
  const serve=playing&&me&&sim&&holdingServe(),simMe=serve?sim.players.find(p=>p.id===you):null;
  let spot=null;
@@ -918,19 +926,15 @@ function draw(now){
   drawAimGuide(ctx,E.predict(sim,you,260),"#e4f4ec",!!drag?.moved,spot);
  }
  const radius=Math.max(2.7,GRID_SIZE*.45),cruise=ballSpeed(arena);
- if(s?.balls){
-  // Predict briefly from the last snapshot; never pin a missed ball to the paddle line.
-  const ahead=live?Math.min((performance.now()-lastStateAt)/1000,.1):0;
-  for(const b of s.balls){
-   const held=b[5],ownBall=s.players[b[4]]?.id===you,mineHeld=held&&ownBall&&spot;
-   const x=mineHeld?spot.x:b[0]+b[2]*ahead,y=mineHeld?spot.y:b[1]+b[3]*ahead;
-   const hot=Math.hypot(b[2],b[3])>cruise*1.14;
-   const color=hot?(V?"#fffb96":"#ffd166"):ownerColor(s.players[b[4]]||me,me);
-   if(live&&!held&&s.balls.length<=24&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+ if(sim){
+  for(const {x,y,vx,vy,source,held} of sim.balls){
+   const ownBall=source===you,hot=Math.hypot(vx,vy)>cruise*1.14;
+   const color=hot?(V?"#fffb96":"#ffd166"):ownerColor(s.players.find(p=>p.id===source)||me,me);
+   if(live&&!held&&sim.balls.length<=24&&!reducedMotion.matches){
     ctx.lineCap="round";ctx.strokeStyle=color;
     for(let k=3;k>=1;k--){
      ctx.globalAlpha=.16*(4-k);ctx.lineWidth=radius*(2-k*.4);
-     ctx.beginPath();ctx.moveTo(x-b[2]*.022*k,y-b[3]*.022*k);ctx.lineTo(x,y);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(x-vx*.022*k,y-vy*.022*k);ctx.lineTo(x,y);ctx.stroke();
     }
     ctx.globalAlpha=1;ctx.lineCap="butt";
    }
@@ -939,9 +943,9 @@ function draw(now){
   }
  }
  // Laser bolts fly inward from the paddle that fired them.
- if(s?.lasers?.length){
+ if(sim?.lasers.length){
   ctx.fillStyle="#ff4060";
-  for(const L of s.lasers){const hz=L[2]===0||L[2]===2;if(hz)ctx.fillRect(L[0]-.75,L[1]-5,1.5,6);else ctx.fillRect(L[0]-5,L[1]-.75,6,1.5);}
+  for(const L of sim.lasers){if(L.seat===0||L.seat===2)ctx.fillRect(L.x-.75,L.y-5,1.5,6);else ctx.fillRect(L.x-5,L.y-.75,6,1.5);}
  }
  for(let i=beams.length-1;i>=0;i--){
   const bm=beams[i];bm.t-=dt*1.6;if(bm.t<=0){beams.splice(i,1);continue;}
@@ -963,12 +967,12 @@ function draw(now){
   ctx.globalAlpha=Math.min(1,f.t*2);ctx.fillStyle=f.c;ctx.fillText(f.text,point.x,point.y-(1-f.t)*26);
  }
  ctx.globalAlpha=1;
- if(s?.pups?.length){
+ if(sim?.pups.length){
   // Capsules fall toward whoever broke the brick; yours are bright, everyone else's are faint.
   const size=GRID_SIZE*1.5;
   ctx.font=C?"bold 8px ui-monospace,monospace":"6px 'Press Start 2P',monospace";
-  for(const pup of s.pups){
-   const d=E.puDef(s.set,pup[2],s.mode),point=viewPoint(view,pup[0],pup[1]),own=s.players[pup[3]]?.id===you;
+  for(const pup of sim.pups){
+   const d=E.puDef(s.set,pup.k,s.mode),point=viewPoint(view,pup.x,pup.y),own=pup.owner===you;
    ctx.globalAlpha=own?1:.4;
    ctx.fillStyle=d.c;ctx.beginPath();ctx.arc(point.x,point.y,size,0,Math.PI*2);ctx.fill();
    if(d.bad){ctx.strokeStyle="#ff3030";ctx.lineWidth=1.5;ctx.setLineDash([2,2]);ctx.stroke();ctx.setLineDash([]);}
