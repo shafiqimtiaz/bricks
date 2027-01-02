@@ -52,7 +52,7 @@ test("a paddle on any edge returns the ball inward, angled toward the side it wa
 
 test("a ball that leaves through a player's edge is that player's miss; empty edges are walls", () => {
   const { E, S } = engineFor([0, 2]);
-  S.balls = [{ x: 30, y: 80, vx: 0, vy: -300, owner: "s0", source: "s0" }, { x: 5, y: 300, vx: -300, vy: 0, owner: "s0", source: "s0" }];
+  S.balls = [{ x: 30, y: 80, vx: 0, vy: -300, owner: "s0", source: "s0" }, { x: 5, y: 300, vx: -300, vy: 0, owner: "s2", source: "s2" }];
   const events = [], side = S.balls[1];
   for (let i = 0; i < 5; i++) events.push(...E.step(S, 1 / 60));
   assert.ok(side.vx > 0 && side.x > 0, "the left wall bounced the other ball");

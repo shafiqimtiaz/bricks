@@ -371,6 +371,7 @@ function brickEngine(rng=Math.random){
  // one in Solo and Coop (sharing a pool of lives), one per player still standing in Versus.
  function settleMisses(){
   const target=()=>S.mode==='versus'?S.players.filter(p=>active(S,p)).length:1;
+  const own=q=>S.balls.filter(b=>b.source===q.id).length,neediest=()=>S.players.filter(q=>active(S,q)).sort((a,b)=>own(a)-own(b))[0];
   while(S.misses.length&&S.balls.length<target()){
    const p=player(S,S.misses.shift());
    // Infinite: the timer owns descent, so a miss costs a life but never lowers the court.
@@ -383,7 +384,8 @@ function brickEngine(rng=Math.random){
    }
    if(S.mode==='versus'){
     p.lives=Math.max(0,p.lives-1);ev.push({t:'life',owner:p.id,lives:p.lives});
-    if(p.lives>0)serve(S,p,ev);
+    // The misser pays; the new ball goes to whoever has none, so sending yours past someone never leaves you waiting.
+    if(p.lives>0)serve(S,neediest()||p,ev);
     else{S.balls=S.balls.filter(b=>!(b.held&&b.source===p.id));ev.push({t:'out',owner:p.id});}
    }else if(S.stream&&S.clock<BALL_SAVE){serve(S,p,ev);ev.push({t:'saved'});
    }else{
@@ -393,9 +395,10 @@ function brickEngine(rng=Math.random){
   }
   S.misses.length=0;
   // A player who came back online, or lost a teammate's serve, gets a ball when the board is short.
-  while(S.status==='play'&&S.balls.length<target()){
-   const own=q=>S.balls.filter(b=>b.source===q.id).length,next=S.players.filter(q=>active(S,q)).sort((a,b)=>own(a)-own(b))[0];
-   if(!next)break;serve(S,next,ev);
+  // In Versus everyone standing keeps a ball of their own, however many extras the others have.
+  while(S.status==='play'){
+   const next=neediest();
+   if(!next||(S.mode==='versus'?own(next)>0:S.balls.length>=target()))break;serve(S,next,ev);
   }
  }
  function finish(result){const cleared=result.reason==='cleared';S.status=cleared?'clear':'over';S.result=result;if(!cleared)S.pups=[];ev.push({t:'end',...result});}
