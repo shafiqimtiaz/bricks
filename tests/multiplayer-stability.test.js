@@ -46,7 +46,6 @@ test("multiplayer rooms generate a fresh layout on each new round", () => {
 });
 
 test("multiplayer retro visuals do not animate full-screen brightness", () => {
-  assert.ok(html.includes("repeating-linear-gradient"));
   assert.ok(!html.includes("animation:flick"));
   assert.ok(!html.includes("animation:roll"));
   assert.ok(!html.includes("sin(tm*47.)"));

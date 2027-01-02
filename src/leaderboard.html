@@ -19,12 +19,9 @@ button{font:inherit;cursor:pointer}
 button:disabled{opacity:.35;cursor:default}
 button:focus-visible,a:focus-visible{outline:1px solid var(--accent);outline-offset:4px}
 .pixel{font-family:"Press Start 2P",ui-monospace,monospace}
-#crt{position:fixed;inset:0;z-index:8;pointer-events:none;background:repeating-linear-gradient(to bottom,#0005 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 49%,#0009 100%);opacity:.58;mix-blend-mode:multiply}
-#crt::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent 45%,#d8eee508 50%,transparent 55%);background-size:100% 22%;background-repeat:no-repeat;animation:scan 12s linear infinite}
-@keyframes scan{from{background-position:0 -25%}to{background-position:0 125%}}
 main{position:relative;z-index:1;width:min(100%,720px);margin:0 auto;padding:clamp(16px,3vw,30px) clamp(16px,4vw,36px) 56px}
 .top{height:42px;display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid #ffffff0c}
-.back,.play{min-width:46px;min-height:42px;display:inline-flex;align-items:center;color:var(--quiet);font-size:11px;letter-spacing:.08em}
+.back,.play{min-width:46px;min-height:42px;display:inline-flex;align-items:center;color:var(--quiet);font-size:9px;letter-spacing:.08em}
 .back{font-size:21px}
 .play{justify-content:flex-end}
 .back:hover,.play:hover{color:var(--accent)}
@@ -78,7 +75,7 @@ h1{margin:0;color:var(--ink);font-size:clamp(15px,3vw,20px);line-height:1.7;lett
  .name,.value{font-size:10px}
  .board-seed{font-size:7px}
 }
-@media(prefers-reduced-motion:reduce){#crt::after{animation:none}.entry{transition:none}}
+@media(prefers-reduced-motion:reduce){.entry{transition:none}}
 
 
 

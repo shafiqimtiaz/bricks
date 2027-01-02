@@ -9,8 +9,8 @@ const tagline = "Brick Rooms Induce Claustrophobia. Keep Smiling.";
 
 test("BRICKS title and sinister subtitle appear in both multiplayer lobby states", () => {
   assert.match(multiHtml, /<h1>BRICKS<\/h1>/);
-  assert.match(multiHtml, /<h2>BRICKS<\/h2>/);
-  assert.equal(multiHtml.split(tagline).length - 1, 2);
+  // One header above both the start form and the room.
+  assert.ok(multiHtml.indexOf(tagline) < multiHtml.indexOf('<section id="intro">'));
   assert.doesNotMatch(multiHtml, /by Shafiq|BRICKS ASMR/i);
 });
 
@@ -31,6 +31,6 @@ test("the Solo startup and leaderboard carry the horror warning while the menu s
   assert.doesNotMatch(soloHtml.slice(soloHtml.indexOf('<div class="menuIdentity">'),soloHtml.indexOf('</div>',soloHtml.indexOf('<div class="menuIdentity">'))),/BRICK ROOMS INDUCE/);
   const board=read("leaderboard.html");
   assert.ok(board.includes("BRICKS — BRICK ROOMS INDUCE CLAUSTROPHOBIA. KEEP SMILING."));
-  assert.equal(multiHtml.split("Brick Rooms Induce Claustrophobia. Keep Smiling.").length - 1, 2);
+  assert.ok(multiHtml.includes("Brick Rooms Induce Claustrophobia. Keep Smiling."));
 });
 
