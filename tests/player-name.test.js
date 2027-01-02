@@ -16,8 +16,8 @@ test("scored matches request an identity but unscored ones do not", () => {
  assert.match(soloHtml, /if\(lastScore>0&&myName\)try/);
  assert.match(soloHtml, /showPanel\('clear'\);\s*if\(!myName\)return;/);
  assert.match(multiHtml, /s.status==="finished"&&me.score>0&&!profileName/);
- assert.match(multiHtml, /lastPromptedRound!==completed/);
- assert.match(multiHtml, /openNicknamePrompt\(true\)/);
+ assert.match(multiHtml, /openNicknamePrompt\(canSaveScore\(/);
+ assert.doesNotMatch(multiHtml, /openNicknamePrompt\(true\)/, "results never open a dialog over PLAY AGAIN");
 });
 
 test("saving a name stores it once and updates the multiplayer room", () => {

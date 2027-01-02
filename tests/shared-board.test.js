@@ -216,7 +216,7 @@ test("both render canvases use relative control input rather than a slider", () 
   assert.match(html, /for\(const canvas of \[cv,gcv\]\)/);
   assert.match(html, /#c,#g\{touch-action:none\}/);
   assert.match(html, /event\.currentTarget\.getBoundingClientRect\(\)/);
-  assert.match(html, /if\(y>=viewH-90\)\{/);
+  assert.match(html, /if\(glides\(y\)\)\{/);
   assert.match(html, /controlDrag=\{id:event\.pointerId,x:event\.clientX\}/);
   assert.match(html, /const dx=\(event\.clientX-previousX\)\/width\*sensitivity\(\)/);
   assert.doesNotMatch(html, /trackStart=|send\(sliderPos/);
@@ -270,11 +270,15 @@ test("unnamed invitees use temporary names and confirmed names reappear", async 
  assert.equal(selected("  Brick Master  "),"Brick Master");
  const from=client.indexOf("function showInvitePrompt("),to=client.indexOf("function openNicknamePrompt(",from);
  const ui={joinCode:{},inviteCode:{},playerName:{value:"StoredName",focus(){}},roomActions:{},inviteDetails:{},panel:{},intro:{},room:{}};
- const build=new Function("$","enter","error","profileName",client.slice(from,to)+"return {showInvitePrompt,loadInvite};");
- const events=[];
- const gate=build(id=>ui[id],async code=>{events.push(["check",code]);throw Object.assign(new Error("Join the lobby first"),{status:401});},message=>events.push(["error",message]),"");
+ const build=new Function("$","enter","error","profileName","joinRoom","randomPlayerName",client.slice(from,to)+"return {showInvitePrompt,loadInvite};");
+ const events=[];let full=false;
+ const gate=build(id=>ui[id],async code=>{events.push(["check",code]);throw Object.assign(new Error("Join the lobby first"),{status:401});},message=>events.push(["error",message]),"",
+  async(code,name)=>{events.push(["join",code,name]);if(full)throw new Error("This lobby is full (4/4)");},()=>"Hollow Lantern");
  await gate.loadInvite("ABCD23");
- assert.deepEqual(events,[["check","ABCD23"]]);
+ assert.deepEqual(events,[["check","ABCD23"],["join","ABCD23","Hollow Lantern"]],"a fresh guest lands in the room with no extra tap");
+ full=true;events.length=0;
+ await gate.loadInvite("ABCD23");
+ assert.deepEqual(events.at(-1),["error","This lobby is full (4/4)"]);
  assert.equal(ui.playerName.value,"","New players are not required to choose a name to join");
  assert.equal(ui.inviteDetails.hidden,false);
  assert.equal(ui.roomActions.hidden,true);
@@ -426,7 +430,7 @@ test("Solo opens straight into the game; multiplayer lobby keeps shared branding
 
 test("multiplayer lobby maps the current player to the bottom slot",()=>{
  const js=html.slice(html.indexOf("<script>")+8,html.lastIndexOf("</script>"));
- const from=js.indexOf("function render(){"),to=js.indexOf("let GRID_X=",from);
+ const from=js.indexOf("// Everyone keeps one colour"),to=js.indexOf("let GRID_X=",from);
  assert.ok(from>=0&&to>from);
  const players=[{id:"p0",name:"Host",seat:0,online:true,lives:3},{id:"p1",name:"Guest",seat:2,online:true,lives:3}];
  const nodes=new Map();const $=id=>{if(!nodes.has(id))nodes.set(id,{textContent:"",hidden:false,style:{},classList:{toggle(){}}});return nodes.get(id);};
@@ -529,7 +533,7 @@ test("lobby pointer movement cannot move a paddle before a round starts", () => 
 
 test("rapid repeated join or create clicks cannot reserve duplicate players", async () => {
  const client=html.slice(html.indexOf("<script>")+8,html.lastIndexOf("</script>"));
- const from=client.indexOf("let joining=false,lastPromptedRound="),to=client.indexOf("function showInvitePrompt(",from);
+ const from=client.indexOf("let joining=false;"),to=client.indexOf("function showInvitePrompt(",from);
  assert.ok(from>=0&&to>from);
  let release;
  let calls=0;
@@ -561,4 +565,8 @@ test("a board is identified by its seed: leaderboard keys carry no level and old
  for (const bad of ["abc123-1-clean", "abc123-12-vintage-a480", "abc123", "abc123-crt", "abc123-clean", "abc123-v2-vintage", "d20261112-v3-vintage-a480", "abc123-v4-crt"]) assert.ok(!KEY.test(bad), bad);
  assert.doesNotMatch(soloHtml, /level\+\+|&level=|\blevel\b\s*=/);
  assert.match(soloHtml, /const boardId=\(\)=>seed\+'-v4-'\+style\+\(W===360\?''\:'-a'\+W\)/);
+});
+
+test("every board carries exactly one colour digit per cell", () => {
+ for(let i=0;i<300;i++){const arena=arenaLayout(390/844),b=bricks("fmt"+i,1,arena);assert.equal(b.colors.length,b.hp.length,"fmt"+i);}
 });

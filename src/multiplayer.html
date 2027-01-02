@@ -266,6 +266,12 @@ body{--hud-life:#ff7a6b}
 /* Gameplay HUD only; CRT and world styling are unchanged. */
 #hud{justify-content:flex-end;min-height:0;padding:calc(var(--u)*1.2);border:0;background:transparent;box-shadow:none}
 #hud>#hudMode,#hud>#hudStats,#hud>.sp,#hudBar{display:none!important}
+#hud #scores{display:flex;flex:1;flex-wrap:wrap;gap:calc(var(--u)*1) calc(var(--u)*3);font-size:calc(var(--u)*2.6);line-height:1.4;font-variant-numeric:tabular-nums}
+#hud #scores[hidden]{display:none}
+#hud #scores .out{opacity:.35;text-decoration:line-through}
+#panel .actions{position:sticky;bottom:calc(var(--u)*-3.6);padding:calc(var(--u)*2) 0;background:#090f0d;box-shadow:0 calc(var(--u)*3.6) 0 #090f0d}
+/* Three or four players fill a phone's square court: the mode buttons need the title's room. */
+#room:has(#slot1:not([hidden]),#slot3:not([hidden])) .lobbyHero{display:none}
 #hud #netStatus:not([hidden]){position:absolute;left:calc(var(--u)*2);top:calc(var(--u)*2);max-width:55%;font-size:.8em}
 #hud #menuStatus{display:block;white-space:normal;line-height:1.9;padding:calc(var(--u)*2);font-size:.85em;color:var(--lb-soft);border-bottom:1px solid var(--l-border)}
 #hud #hudMenu button{display:block;width:100%;box-sizing:border-box;margin:0;padding:calc(var(--u)*2.3);min-height:0;border:0!important;border-radius:4px;background:transparent!important;text-align:left;color:var(--l-ink);font:inherit;line-height:1.5}
@@ -312,6 +318,7 @@ body{--hud-life:#ff7a6b}
  <div id="hud" aria-label="Game status and settings">
   <span id="hudMode">LOBBY</span>
   <div id="hudStats" hidden><span id="lvl" class="chip">SEED</span><span id="lives" class="pips" role="img" aria-label="Lives"></span><span id="tmr" class="clock">0:00</span></div>
+  <div id="scores" aria-label="Scores and lives" hidden></div>
   <span class="sp"></span>
   <span id="netStatus" role="status" aria-live="polite" hidden></span>
   <button id="hudMenuToggle" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
@@ -522,7 +529,7 @@ function name(){
  if(n&&!NAME_RE.test(n))throw Error("Enter a gamer name of 2–24 characters");
  return n||randomPlayerName();
 }
-let joining=false,lastPromptedRound="";
+let joining=false;
 function waiting(b){$("create").disabled=$("join").disabled=$("acceptInvite").disabled=b;}
 async function joinRoom(code,displayName){
  const result=await request("/"+code+"/join",{name:displayName,playerId:leaderboardId(),confirmed:!!$("playerName").value.trim()});
@@ -555,7 +562,11 @@ function showInvitePrompt(code){
 }
 async function loadInvite(code){
  try{await enter(code);}
- catch(e){showInvitePrompt(code);if(e.status!==401)error(e.message);}
+ catch(e){
+  // A fresh guest goes straight into the room; the name can be changed there.
+  if(e.status===401)try{return await joinRoom(code,profileName||randomPlayerName());}catch(joinError){e=joinError;}
+  showInvitePrompt(code);error(e.message);
+ }
 }
 function openNicknamePrompt(forScore=false){
  const mine=state?.players.find(p=>p.id===you);
@@ -684,6 +695,7 @@ function accept(s){
  sim=hpArr?buildSim(s):null;
  if(previous?.players.find(p=>p.id===you)?.seat!==s.players.find(p=>p.id===you)?.seat)resize();
  for(const e of s.events||[])react(s,e);
+ if(s.status==="finished")$("toast").classList.remove("visible");
  const mineBefore=previous?.players.find(p=>p.id===you),mineNow=s.players.find(p=>p.id===you);
  if(sameRound&&mineBefore&&mineNow&&mineNow.score-mineBefore.score>=10&&popAt&&floats.length<24){
   floats.push({x:popAt.x,y:popAt.y,text:"+"+(mineNow.score-mineBefore.score),c:style==="vapor"?"#fffb96":"#ffe9a8",t:1});
@@ -713,6 +725,16 @@ function renderSeat(side,p,mine){
  if(state.status!=="waiting"){const score=document.createElement("span");score.className="life";score.textContent=p.score+" pts · "+p.lives+" ♥";wrap.append(score);}
  root.append(wrap);
 }
+// Everyone keeps one colour for the whole round: paddle, ball and score. Yours is always the coral one.
+const ownerColor=(p,me)=>["#e07a66","#d9b45f","#8dbbca","#9fc07a"][((p?.seat??0)-(me?.seat??0)+4)%4];
+function renderScores(s,me){
+ const box=$("scores"),shared=s.mode!=="versus";
+ box.hidden=s.status!=="playing";if(box.hidden)return;
+ const rows=shared?[["TEAM "+s.players.reduce((t,p)=>t+p.score,0)+" ♥"+me.lives,ownerColor(me,me)]]
+  :[me,...s.players.filter(p=>p!==me)].map(p=>[(p===me?"YOU ":"")+p.score+" ♥"+p.lives,ownerColor(p,me),p.out]);
+ box.replaceChildren(...rows.map(([text,color,out])=>{const el=document.createElement("span");el.textContent=text;el.style.color=color;el.classList.toggle("out",!!out);return el;}));
+}
+const canSaveScore=(s,me)=>s.status==="finished"&&me.score>0&&!profileName;
 function render(){
  const s=state,me=s?.players.find(p=>p.id===you);if(!me)return;
  const online=s.players.filter(p=>p.online).length,hosting=s.hostId===you;
@@ -729,6 +751,7 @@ function render(){
  $("menuStatus").textContent="ROOM "+s.code+" · "+mode.toUpperCase()+(s.status==="playing"?" · "+me.lives+" LIVES":"");
  $("hudStats").hidden=s.status!=="playing";
  $("hudMode").hidden=s.status==="playing";
+ renderScores(s,me);
  $("hudMode").textContent=s.status==="finished"?"RESULTS":"LOBBY";
  $("statusText").textContent=s.status==="waiting"?"MULTIPLAYER LOBBY":s.status==="playing"?"LIVE MATCH":"ROUND COMPLETE";
  $("roomTitle").textContent=s.status==="waiting"?"Invite your friends.":s.status==="playing"?"Playing together.":"Well played.";
@@ -740,9 +763,10 @@ function render(){
  $("glass").hidden=s.status==="playing";$("panel").hidden=s.status==="playing";
  if(s.status==="waiting"){$("glassTitle").textContent="WAITING FOR PLAYERS";$("glassText").textContent="Share "+s.code+" · "+s.players.length+" active paddle"+(s.players.length===1?"":"s")+" · start with two online.";}
  if(s.status==="finished"){
-  const result=s.result||{},top=Math.max(...s.players.map(p=>p.score)),winner=s.players.find(p=>p.id===result.winner);
-  if(mode==="coop"||mode==="infinite"){
+  const result=s.result||{},played=s.played||mode,top=Math.max(...s.players.map(p=>p.score)),winner=s.players.find(p=>p.id===result.winner);
+  if(played!=="versus"){
    $("glassTitle").textContent=result.reason==="cleared"?"BOARD CLEARED":result.reason==="crushed"?"CRUSHED":"ALL OUT";
+   $("roomTitle").textContent=result.reason==="cleared"?"Board cleared.":result.reason==="crushed"?"The bricks reached a paddle.":"Out of lives.";
    $("glassText").textContent="TEAM SCORE "+s.players.reduce((t,p)=>t+p.score,0)+" · "+Math.floor(secs/60)+":"+String(secs%60).padStart(2,"0");
   }else if(winner){
    $("glassTitle").textContent=winner.name+" WINS";
@@ -753,10 +777,7 @@ function render(){
    $("glassText").textContent=s.players.filter(p=>p.score===top).map(p=>p.name).join(" & ")+" · "+top+" POINTS";
   }
  }
- if(s.status==="finished"&&me.score>0&&!profileName){
-  const completed=s.code+":"+s.round;
-  if(lastPromptedRound!==completed){lastPromptedRound=completed;openNicknamePrompt(true);}
- }
+ $("editName").textContent=canSaveScore(s,me)?"SAVE SCORE":"EDIT NAME";
  $("finishText").textContent=s.status==="finished"?(hosting?"Ready for another round.":"Waiting for the host to restart."):"";
  for(let relativeSide=0;relativeSide<4;relativeSide++){const worldSide=(me.seat+relativeSide)%4;const p=s.players.find(v=>v.seat===worldSide);renderSeat(relativeSide,p,p?.id===you);}
 }
@@ -858,7 +879,7 @@ function draw(now){
  if(s?.players)for(const p of s.players){
   const own=p.id===you,active=p.online&&!p.out,c=cOf(p),pw=p.pw;
   centres[p.id]=c;
-  const color=own?(V?"#ff71ce":"#e07a66"):V?["#01cdfe","#05ffa1","#ff71ce","#b967ff"][p.seat]:"#8dbbca";
+  const color=ownerColor(p,me);
   const hz=p.seat===0||p.seat===2,face=E.face({W},p.seat),span=hz?[arena.square?6:0,arena.square?W-6:W]:[40,544];
   // A twin paddle mirrors the first across the edge.
   const cs=active&&p.fx.twin>0?[c,span[0]+span[1]-c]:[c];
@@ -904,7 +925,7 @@ function draw(now){
    const held=b[5],ownBall=s.players[b[4]]?.id===you,mineHeld=held&&ownBall&&spot;
    const x=mineHeld?spot.x:b[0]+b[2]*ahead,y=mineHeld?spot.y:b[1]+b[3]*ahead;
    const hot=Math.hypot(b[2],b[3])>cruise*1.14;
-   const color=hot?(V?"#fffb96":"#ffd166"):ownBall?(V?"#ff71ce":"#ffa58a"):(V?"#01cdfe":"#a7dce9");
+   const color=hot?(V?"#fffb96":"#ffd166"):ownerColor(s.players[b[4]]||me,me);
    if(live&&!held&&s.balls.length<=24&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
     ctx.lineCap="round";ctx.strokeStyle=color;
     for(let k=3;k>=1;k--){
@@ -914,7 +935,7 @@ function draw(now){
     ctx.globalAlpha=1;ctx.lineCap="butt";
    }
    if(!C){ctx.globalAlpha=.2;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,radius*(ownBall?4:3.3),0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
-   ctx.fillStyle=ownBall?(V?"#ffe3f6":"#fff"):(V?"#c9f6ff":"#e3f4f8");ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle=ownBall?"#fff":color;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
   }
  }
  // Laser bolts fly inward from the paddle that fired them.
@@ -971,7 +992,8 @@ function draw(now){
  const dotsW=me?.pw||64;
  ctx.fillStyle='#7d9a8b';
  for(let x=dotsX-dotsW/2+1;x<dotsX+dotsW/2-1;x+=6)ctx.fillRect(x,controlTop+7,2,2);
- ctx.font=small;
+ ctx.font=small;ctx.textAlign="center";
+ if(playing&&me&&!me.out&&(!live||serve)){ctx.fillStyle=ownerColor(me,me);ctx.fillText("YOU",dotsX,controlTop+34);}
  if(live&&serve){ctx.fillStyle=V?"#9ff3ff":"#eee";ctx.fillText("DRAG AIM · TAP LAUNCH",viewW/2,viewH-72);}
 
  if(live&&me&&!serve&&!me.out)drawPowerStatus(ctx,E.PU_BY_ID,s.fx,me.fx,viewW,viewH-42);
@@ -1039,12 +1061,14 @@ function pointer(event,previousX){
  if(dx)send(localPos+dx);
 }
 // Each control zone owns its own pointer, so aim and paddle can move together.
+// Without a ball to serve there is nothing to aim, so the whole court moves the paddle.
+const glides=y=>y>=viewH-90||!holdingServe();
 for(const canvas of [cv,gcv]){
  canvas.addEventListener("pointerdown",event=>{
   if(state?.status!=="playing"||!$("hudMenu").hidden)return;
   if(event.pointerType==="mouse")mouseControlX=null;
   const y=boardPointer(event).y;
-  if(y>=viewH-90){
+  if(glides(y)){
    if(controlDrag)return;
    controlDrag={id:event.pointerId,x:event.clientX};
   }else{
@@ -1064,7 +1088,7 @@ for(const canvas of [cv,gcv]){
    if(drag.moved)setAim(aimDragAngle(drag.aim,dx,drag.width));
   }else if(event.pointerType==="mouse"&&!event.buttons&&!drag&&!controlDrag&&state?.status==="playing"&&$("hudMenu").hidden){
    const point=boardPointer(event);
-   if(point.y<viewH-90){mouseControlX=null;setAim((point.x/viewW-.5)*2.3);}
+   if(!glides(point.y)){mouseControlX=null;setAim((point.x/viewW-.5)*2.3);}
    else{
     if(mouseControlX!==null)pointer(event,mouseControlX);
     mouseControlX=event.clientX;
@@ -1106,7 +1130,7 @@ $("create").addEventListener("click",()=>{audioInit();doCreate();});$("join").ad
 $("joinCode").addEventListener("keydown",event=>{if(event.key==="Enter")doJoin();});
 $("acceptInvite").addEventListener("click",()=>{audioInit();doJoin();});
 $("playerName").addEventListener("keydown",event=>{if(event.key==="Enter"&&!$("inviteDetails").hidden){event.preventDefault();audioInit();doJoin();}});
-$("editName").addEventListener("click",()=>openNicknamePrompt());
+$("editName").addEventListener("click",()=>openNicknamePrompt(canSaveScore(state,state.players.find(p=>p.id===you))));
 $("skipName").addEventListener("click",()=>{$("nicknameForm").hidden=true;});
 $("nicknameForm").addEventListener("submit",async event=>{
  event.preventDefault();$("nameError").textContent="";$("saveName").disabled=true;

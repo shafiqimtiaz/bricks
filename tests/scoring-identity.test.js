@@ -13,7 +13,7 @@ test("Solo Classic and Infinite save broken-brick scores with the confirmed play
  assert.match(soloHtml,/if\(lastScore>0\)try/);
  assert.match(soloHtml,/'SAVE AS '\+previewName/);
  assert.match(soloHtml,/localStorage\.setItem\('brick-asmr-name-confirmed','1'\)/);
- assert.match(multiHtml,/lastPromptedRound/);
+ assert.match(multiHtml,/canSaveScore/);
  assert.match(multiHtml,/profileName/);
 });
 

@@ -115,7 +115,7 @@ function genLevel(){
       const bx = Math.floor(c / cw), by = Math.floor(r / ch), room = by * m + bx;
       const vEdge = c > 0 && Math.floor((c - 1) / cw) !== bx, hEdge = r > 0 && Math.floor((r - 1) / ch) !== by;
       const wall = vEdge || hEdge;
-      setCell(c, r, 2 + room, wall ? 1 : 0, !wall && holl[room] ? 1 : 0);
+      setCell(c, r, 2 + room % 14, wall ? 1 : 0, !wall && holl[room] ? 1 : 0);
     }
   } else if (archetype === 3) { // diamond lattice
     const k = RI(6, 12), off = RI(0, k - 1), m = RI(3, 5);
