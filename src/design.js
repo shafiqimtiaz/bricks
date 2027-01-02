@@ -86,8 +86,8 @@ html,body,body *{font-family:var(--bricks-font)!important}
 #panel .tabs>:is(.on,[aria-current="page"]){border-bottom-color:var(--bricks-accent);color:var(--bricks-ink);opacity:1}
 
 #hud{
- /* The bar sits at the top of the screen, so it clears the top paddle when the court is square. */
- position:absolute;left:0;right:0;top:calc(50% - 50vh + 10px);top:calc(50% - 50dvh + 10px);z-index:6;display:flex;align-items:center;gap:8px;box-sizing:border-box;
+ /* The bar spans the screen, not the court, so it clears the paddles when the court is square. */
+ position:absolute;left:calc(50% - 50vw + 10px);right:calc(50% - 50vw + 10px);top:calc(50% - 50vh + 10px);top:calc(50% - 50dvh + 10px);z-index:6;display:flex;align-items:center;gap:8px;box-sizing:border-box;
  padding:6px 8px;color:var(--bricks-menu-ink);font-size:var(--bricks-small);line-height:1.5;
  font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none
 }
