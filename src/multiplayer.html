@@ -670,7 +670,7 @@ function buildSim(s){
 function accept(s){
  if(!s)return;
  popAt=null;
- if(s.arena && (s.arena.width!==W||!!s.arena.square!==!!arena.square))adoptArena(s.arena);
+ if(s.arena && (s.arena.width!==W||s.arena.rows!==GRID_ROWS||!!s.arena.square!==!!arena.square))adoptArena(s.arena);
  if(typeof s.now==="number")clock=s.now-Date.now();
  const previous=state,sameRound=!!previous&&previous.code===s.code&&previous.round===s.round;
  if(!sameRound){
@@ -946,7 +946,7 @@ function draw(now){
  for(let i=beams.length-1;i>=0;i--){
   const bm=beams[i];bm.t-=dt*1.6;if(bm.t<=0){beams.splice(i,1);continue;}
   ctx.globalAlpha=bm.t*.7;ctx.fillStyle=bm.c;
-  if(bm.w)ctx.fillRect(bm.x,40,bm.w,504);else ctx.fillRect(6,bm.y,W-12,bm.h);
+  if(bm.w&&bm.h)ctx.fillRect(bm.x,bm.y,bm.w,bm.h);else if(bm.w)ctx.fillRect(bm.x,40,bm.w,504);else ctx.fillRect(6,bm.y,W-12,bm.h);
  }
  ctx.globalAlpha=1;
  for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.t-=dt*1.25;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.t<=0){sparks[i]=sparks[sparks.length-1];sparks.pop();continue;}ctx.globalAlpha=Math.min(1,p.t);ctx.fillStyle=V?"#01cdfe":p.c;ctx.fillRect(p.x-1.5,p.y-1.5,3,3);}

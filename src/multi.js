@@ -34,13 +34,14 @@ const simPlayer=(r,id)=>r.sim?.players.find(p=>p.id===id)||null;
 // Whether a player can no longer take part: explicitly out, or (Versus) without lives, or (Coop) the pool is empty.
 const outOf=(S,p)=>p.out||(S.mode==="versus"?p.lives<=0:S.pool<=0);
 // Two players share the room's tall board; three or four play on the square one.
-function arenaFor(count,current){return count>=3?squareArena():current&&!current.square?current:arenaLayout();}
+function arenaFor(count,current){return count>=3?squareArena():arenaLayout(current&&!current.square?current.width/current.height:undefined);}
 function randomSeed(){return Math.random().toString(36).slice(2,8);}
 function startRound(r){
  r.status="playing";r.round=(r.round||0)+1;r.seed=randomSeed();
  r.mode=MODES.includes(r.mode)?r.mode:"versus";r.set="vintage";
  r.startedAt=Date.now()+COUNTDOWN*1000;r.finishedAt=0;r.result=null;
  r.arena=arenaFor(r.players.length,r.arena);
+ if(r.mode==="infinite"&&!r.arena.square)r.arena.rows=Math.ceil((526-r.arena.gridY)/r.arena.cell);
  r.board=r.mode==="infinite"?infiniteOpeningBoard(r.seed,r.arena,r.players.length):bricks(r.seed,r.players.length,r.arena);r.generatorVersion=4;
  for(const p of r.players){p.pos=.5;p.lastSeq=-1;p.offlineAt=p.online===false?Date.now():0;}
  // Coop shares one pool of lives (3 per player); Versus gives everyone 6.
@@ -89,7 +90,7 @@ export class BrickRoom extends DurableObject{
  // The board as bricks currently stand: the engine's cells during and after a round, the lobby preview before one.
  hpNow(){const r=this.room;return r.sim?r.sim.hp:Uint8Array.from(r.board.hp,c=>c.charCodeAt(0)-48);}
  // Everything that never changes within a round.
- boardInfo(){const b=this.room.board;return {colors:b.colors,palette:b.palette,wallColors:b.wallColors,vaporPalette:b.vaporPalette,vaporWalls:b.vaporWalls,rootSemi:b.rootSemi,scale:b.scale,wave:b.wave,decay:b.decay,archetype:b.archetype,quad:b.quad,total:b.total};}
+ boardInfo(){const b=this.room.board,S=this.room.sim;return {colors:S?.infinite?Array.from(S.col,c=>c.toString(16)).join(""):b.colors,palette:b.palette,wallColors:b.wallColors,vaporPalette:b.vaporPalette,vaporWalls:b.vaporWalls,rootSemi:b.rootSemi,scale:b.scale,wave:b.wave,decay:b.decay,archetype:b.archetype,quad:b.quad,total:b.total};}
  // Compact live state. Balls are [x,y,vx,vy,server,held], capsules [x,y,kind,catcher], lasers [x,y,seat]; players are referred to by index.
  snapshot(withBoard=true){
   const r=this.room,S=r.sim,live=this.liveIds(),idx=new Map(r.players.map((p,i)=>[p.id,i])),at=id=>idx.get(id)??-1;
@@ -122,7 +123,7 @@ export class BrickRoom extends DurableObject{
     case"life":this.pending.push({t:"life",o:at(e.owner),n:e.lives});break;
     case"power":this.pending.push({t:"power",o:at(e.owner),id:e.id,k:e.k,x:num(e.x),y:num(e.y)});break;
     case"crush":this.pending.push({t:"crush"});break;
-   case"descent":this.pending.push({t:"descent",rows:e.rows});break;
+   case"descent":this.pending.push({t:"descent",rows:e.rows});this.sent=null;break;
     case"beam":this.pending.push({...e,x:e.x===undefined?undefined:num(e.x),y:e.y===undefined?undefined:num(e.y)});break;
     case"ring":this.pending.push({t:"ring",x:num(e.x),y:num(e.y),R:e.R,c:e.c});break;
    }

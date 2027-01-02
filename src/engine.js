@@ -89,13 +89,13 @@ function brickEngine(rng=Math.random){
   // Infinite is a flag, not a mode: lives/pool/serve rules stay exactly as the mode defines.
   S.infinite=!!o.infinite;
   if(S.infinite){
-   S.descent={t:0,rows:0,interval:8};S.spawnC0=minC;S.spawnC1=maxC;
+   S.descent={t:0,rows:0,interval:8};
    if(S.mode==='solo'&&S.seats.length===1&&S.seats[0]===0){
     const rows=[];
     for(let r=0;r<a.rows;r++)if(rowCount[r]>0)rows.push(r);
     S.stream={rows,hp:hp.slice(),col:col.slice(),pu:pu.slice()};
     S.descent.interval=soloInterval(S);
-   }
+   }else S.motif={hp:hp.slice(),col:col.slice(),pu:pu.slice()};
   }
   const ev=[];
   if(S.mode==='solo'||S.mode==='coop'){const first=S.players.find(p=>p.id===o.server)||S.players[0];serve(S,first,ev);if(S.mode==='solo')openUnderStarter(S,first);}
@@ -203,6 +203,12 @@ function brickEngine(rng=Math.random){
  // Paddle returns fire a beam up to this height: the ceiling in Classic's last stretch, and only the nearest rows
  // in Solo Infinite while the wall is three rows from the line. Null while returns do not fire.
  function beamTop(){return S.finale?S.GY-6:S.stream&&gap(S,0)<=3*S.CS?PY-10-BEAM_ROWS*S.CS:null;}
+ // Clears the rows nearest one edge, unscored.
+ function knockBack(seat){
+  const hz=horizontal(seat),depth=10+BEAM_ROWS*S.CS,x=seat===3?face(S,3)-depth:seat===1?face(S,1):0,y=seat===0?face(S,0)-depth:seat===2?face(S,2):0,w=hz?S.W:depth,h=hz?depth:S.H;
+  for(let i=0;i<S.N;i++)if(S.hp[i]){const at=cellCentre(S,i);if(at.x>=x&&at.x<=x+w&&at.y>=y&&at.y<=y+h){S.rowCount[(i/S.COLS)|0]--;S.colCount[i%S.COLS]--;if(S.hp[i]!==4)S.remaining--;S.hp[i]=S.pu[i]=0;}}
+  ev.push({t:'beam',x,y,w,h,c:'#ff5a4a'});
+ }
  let inChain=false;
  function hitCell(i,owner){
   if(S.hp[i]===4)return;
@@ -428,8 +434,7 @@ function brickEngine(rng=Math.random){
   for(let i=(ROWS>>1)*COLS;i<S.N;i++)if(S.hp[i]===4){S.hp[i]=1;S.remaining++;S.total++;}
   ev.push({t:'board'});
  }
- // Classic and multiplayer keep their current mechanics. Infinite Solo alone
- // uses the streaming grid, rather than moving a finite formation away from the ceiling.
+ // Infinite Solo streams its grid down from the ceiling; rooms spread theirs from the middle.
  function descentTick(dt){
   if(!S.infinite||S.status!=="play")return;
   const d=S.descent;d.t+=dt;
@@ -437,49 +442,39 @@ function brickEngine(rng=Math.random){
   d.t=0;d.rows++;
   d.interval=S.stream?soloInterval(S):Math.max(2.5,8*Math.pow(0.97,d.rows));
   if(S.mode==='solo'&&S.seats.length===1&&S.seats[0]===0)scrollSoloInfinite();
-  else{
-   for(const seat of S.seats)S.crush.target[seat]+=S.CS;
-   refillEdges();
-  }
+  else spreadInfinite();
   if(S.status==='play')ev.push({t:"descent",rows:d.rows});
  }
- // New bricks enter just beyond the formation, on the far side from each
- // occupied edge, so the wall keeps coming without ever spawning inside
- // the crush zone. Refilling grid row 0 crushed a 2-player room on the
- // very first descent: row 0 sits past the top paddle line, so the top
- // gap went negative the moment it filled.
- function refillEdges(){
-  const {COLS,ROWS}=S,rows=S.descent.rows;
-  const density=S.players.length===1?0.01:0.03;
-  let rMin=-1,rMax=-1,cMin=-1,cMax=-1;
-  for(let r=0;r<ROWS;r++)if(S.rowCount[r]>0){if(rMin<0)rMin=r;rMax=r;}
-  for(let c=0;c<COLS;c++)if(S.colCount[c]>0){if(cMin<0)cMin=c;cMax=c;}
-  if(rMin<0)return;
-  const has=s=>S.seats.includes(s);
-  const put=(i,hp,col,pu)=>{if(S.hp[i]!==0)return;S.hp[i]=hp;S.col[i]=col;S.pu[i]=pu;S.rowCount[(i/COLS)|0]++;S.colCount[i%COLS]++;S.remaining++;S.total++;};
-  const roll=c=>{let hp=1,col=2+((c+rows)%13);if(rng()<0.15){hp=3;col=0;}let pu=0;if(rng()<density)pu=1+Math.floor(rng()*10);return[hp,col,pu];};
-  const fillRow=r=>{
-   if(r<0||r>=ROWS)return;
-   for(let c=S.spawnC0;c<=S.spawnC1;c++){
-    const m=COLS-1-c;
-    if(c>m)continue;
-    if(rng()>=0.8)continue;
-    const [hp,col,pu]=roll(c);
-    for(const cc of c===m?[c]:[c,m])put(r*COLS+cc,hp,col,pu);
-   }
+ // Rooms push the wall outward from the middle, one row toward every occupied edge, and
+ // bring the seed's own pattern in through the gap that opens. Outer bricks are then the
+ // old ones, so a room that keeps breaking them keeps its lanes open.
+ function spreadInfinite(){
+  const {COLS,ROWS,N,bounds:B,seats}=S,old={hp:S.hp.slice(),col:S.col.slice(),pu:S.pu.slice()},motif=S.motif||old;
+  const line=(v,origin)=>Math.round((v-origin)/S.CS),r0=line(B.Y0,S.GY),r1=line(B.Y1,S.GY),c0=line(B.X0,S.GX),c1=line(B.X1,S.GX);
+  // Where a row or column came from: facing edges split the wall at its middle, a lone edge takes all of it.
+  const origin=(v,lo,hi,low,high)=>{
+   const mid=(lo+hi)>>1;
+   if(low&&high)return v<mid-1?v+1:v>mid?v-1:-1;
+   if(low)return v===hi-1?-1:v<hi?v+1:v;
+   if(high)return v===lo?-1:v>lo?v-1:v;
+   return v;
   };
-  const fillCol=c=>{
-   if(c<0||c>=COLS)return;
-   for(let r=rMin;r<=rMax;r++){
-    if(rng()>=0.8)continue;
-    const [hp,col,pu]=roll(c);
-    put(r*COLS+c,hp,col,pu);
-   }
-  };
-  if(has(0))fillRow(rMin-1);
-  if(has(2))fillRow(rMax+1);
-  if(has(1))fillCol(cMax+1);
-  if(has(3))fillCol(cMin-1);
+  const wrap=(v,lo,hi)=>lo+((v-lo+S.descent.rows)%(hi-lo));
+  S.rowCount.fill(0);S.colCount.fill(0);
+  for(let i=0;i<N;i++){
+   const r=(i/COLS)|0,c=i%COLS,fr=origin(r,r0,r1,seats.includes(2),seats.includes(0)),fc=origin(c,c0,c1,seats.includes(1),seats.includes(3));
+   const inside=r>=r0&&r<r1&&c>=c0&&c<c1,fresh=fr<0||fc<0;
+   let from=old,k=fr*COLS+fc;
+   if(fresh){from=motif;k=wrap(r,r0,r1)*COLS+(fc<0?wrap(c,c0,c1):c);}
+   let hp=fresh?(inside?from.hp[k]:0):fr<ROWS&&fc<COLS?old.hp[k]:0;
+   // Reflectors crack once they leave the opening formation: an unbreakable row must never be what crushes the room.
+   if(hp===4&&!inside)hp=1;
+   S.hp[i]=hp;S.col[i]=hp?from.col[k]:0;S.pu[i]=hp?from.pu[k]:0;
+   if(hp){S.rowCount[r]++;S.colCount[c]++;}
+  }
+  let remaining=0;for(const hp of S.hp)if(hp&&hp!==4)remaining++;
+  S.total+=Math.max(0,remaining-S.remaining);S.remaining=remaining;
+  ev.push({t:'board'});
  }
 
  function step(state,dt){
@@ -499,8 +494,11 @@ function brickEngine(rng=Math.random){
   if(S.infinite)descentTick(dt);
   updateTransform(S);
   if(S.status!=='play')return ev;
-  if(S.infinite&&S.seats.some(seat=>bySeat(S,seat)&&gap(S,seat)<=0)){
-   finish({reason:'crushed'});return ev;
+  const touched=S.infinite?S.seats.filter(seat=>bySeat(S,seat)&&gap(S,seat)<=0):[];
+  if(touched.length){
+   // Alone, the wall ends the run. A room pays one shared life and the wall is knocked back.
+   if(S.mode==='solo'||S.pool<=1){finish({reason:'crushed'});return ev;}
+   S.pool--;ev.push({t:'life',owner:bySeat(S,touched[0]).id,lives:S.pool});touched.forEach(knockBack);
   }
   if(!S.balls.some(b=>!b.held)){settleMisses();checkEnd();return ev;}
   S.clock+=dt;
