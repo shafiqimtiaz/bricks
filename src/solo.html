@@ -86,7 +86,6 @@ body{--lb-accent:#ff8f80;--lb-secondary:#6cd8ff;--lb-line:#416171;--lb-panel:rgb
 #panel .pb{border-top:1px solid var(--lb-line);padding-top:calc(var(--u)*2);gap:calc(var(--u)*1.3);margin-top:0}
 #panel .pb button{border-radius:2px;border-color:var(--lb-line);background:transparent;color:var(--lb-soft);min-height:calc(var(--u)*7.8)}
 #panel .pb button:hover{border-color:var(--lb-secondary);color:var(--lb-secondary)}
-#panel .pb #pnext{border-color:var(--lb-accent);color:var(--lb-accent)}
 
 
 body{--l-accent:#b8eadb;--l-border:#759f9d;--l-surface:#11191c;--l-ink:#f1f4f5}
@@ -190,14 +189,15 @@ body{--hud-life:#ff7a6b}
  background:#c4dac60a!important;color:#e0e8df!important
 }
 #hud #hudMenu #soloMode,#hud #hudMenu button[aria-pressed="true"]{color:#c1d9c7!important}
-#hud #hudMenuToggle{border-radius:var(--bricks-radius);background:#080e0cdd!important;border-color:#ffffff26!important;color:var(--bricks-menu-ink)!important;box-shadow:0 10px 30px #0008}
+#hud #hudMenuToggle,#hud #dailyNow{border-radius:var(--bricks-radius);background:#080e0cdd!important;border-color:#ffffff26!important;color:var(--bricks-menu-ink)!important;box-shadow:0 10px 30px #0008}
 #panel{background:var(--bricks-panel);border-color:var(--bricks-panel-border);border-radius:var(--bricks-radius);box-shadow:0 22px 70px #000e;color:#d8e0db}
 #panel::before{display:none}
 #ptitle{color:#c2d9cc;text-shadow:none}
 #ptime{color:#c9dfd1;text-shadow:0 0 24px #c9dfd122}
 #pnote{color:#849a90}
 #panel .tabs button.on{background:transparent;border-color:#809e8f;color:#c2d9cc}
-#panel .pb #pnext{border-color:#809e8f;color:#c2d9cc}
+#panel .pb #pretry,#panel.unsaved #pname{border-color:#809e8f;color:#c2d9cc}
+#panel .pb #pretry{flex:1 0 100%}
 #lbidentity a{color:#a5beaf}
 
 
@@ -234,6 +234,7 @@ body{--hud-life:#ff7a6b}
   <canvas id="g"></canvas>
   <div id="hud">
    <span id="score" class="score" aria-label="Score">SCORE 0</span><span id="lvl" class="chip">SEED</span><span id="lives" class="pips" role="img" aria-label="Lives"></span><span id="tmr" class="clock">0:00</span><span class="sp"></span>
+   <button id="dailyNow" type="button" hidden>DAILY</button>
    <button id="hudMenuToggle" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
    <div id="hudBar" aria-hidden="true"><i id="hudFill"></i></div>
    <div id="hudMenu" hidden>
@@ -263,7 +264,7 @@ body{--hud-life:#ff7a6b}
     <div id="lbidentity"><button id="pname" type="button">Player</button><a id="pfull" target="_blank" rel="noopener" href="/leaderboard">World ↗</a></div><div id="ptime"></div>
     <div id="pnote"></div>
     <ol id="plist"></ol>
-    <div class="pb"><button id="pbrag">CHALLENGE</button><button id="pretry">RETRY</button><button id="pnext">NEW ROOM</button><button id="pclose">close</button><button id="pmodeInf" type="button" hidden>PLAY INFINITE</button><button id="pmodeCls" type="button" hidden>PLAY CLASSIC</button></div>
+    <div class="pb"><button id="pretry">RETRY</button><button id="pnext">NEW ROOM</button><button id="pdaily" type="button">DAILY</button><button id="pbrag">CHALLENGE</button><button id="pmodeInf" type="button" hidden>PLAY INFINITE</button><button id="pmodeCls" type="button" hidden>PLAY CLASSIC</button></div>
   </div>
 </div>
 <div id="crt" aria-hidden="true"></div>
@@ -444,7 +445,7 @@ let fx = {}, luckyLeft = 0, lasers = [], beams = [], rings = [], fxClock = 0;
 const FLOOR_Y = PY + 22, CRUSH_Y = PY - 10;
 let perfEma = 16;
 let drop = 0, combo = 0, comboPop = 0;
-let introT = 0, introBrand = false, conf = [], flashW = 0, squash = 0, crushed = false, lossT = 0, endTimer = 0;
+let introT = 0, introBrand = false, conf = [], flashW = 0, squash = 0, crushed = false, lossT = 0, endTimer = 0, goal = 0, beaten = false;
 const BRAND_INTRO_SEEN_KEY='bricks-brand-intro-v1';
 const introReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let brandIntroPending=false;
@@ -462,7 +463,7 @@ const incomingMode = new URLSearchParams(location.search).get('mode');
 if (incomingMode === 'solo' || incomingMode === 'infinite') soloMode = incomingMode;
 let lives = MAX_LIVES, runTime = 0, timerOn = false, paused = false;
 function syncArena(){
-  const base = lockedArena||arenaLayout(window.innerWidth / window.innerHeight);
+  const base = isDaily()?arenaLayout():lockedArena||arenaLayout(window.innerWidth / window.innerHeight);
   // Infinite's grid reaches the paddle line; its opening formation occupies only the top.
   const next = soloMode==='infinite'
     ? {...base,rows:Math.max(base.rows,Math.ceil((PY-10-base.gridY)/base.cell))}
@@ -483,6 +484,8 @@ function sync(){
 }
 const newBoard = () => { seed = randomSeed(); startBoard(); };
 function startBoard(){
+  // The daily is the same Classic board at the same size for everyone, so its ranking is fair.
+  if (isDaily()) setSoloMode('solo');
   brickMusic.reset(seed);
   document.getElementById('songStatus').textContent='MELODY · '+brickMusic.name;
   syncArena();
@@ -492,6 +495,7 @@ function startBoard(){
   redrawAll(); syncURL();
   flashes = []; debris = []; floats = []; beams = []; rings = [];
   runTime = 0; timerOn = false;
+  goal = Number(isDaily() ? localHighScores[boardId()] : modeBest[soloMode]) || 0; beaten = false;
   introBrand=brandIntroPending;brandIntroPending=false;
   if(introBrand){try{localStorage.setItem(BRAND_INTRO_SEEN_KEY,'1');}catch(e){}}
   introT = introReducedMotion?0:introBrand?2.4:1.8; conf = []; crushed = false; lossT = 0;
@@ -509,7 +513,9 @@ function showMsg(s){ msgText = s; }
 function update(dt){
   for (const e of E.step(S, dt)) react(e);
   sync();
+  if (goal && !beaten && Math.round(me.brickScore) > goal) { beaten = true; banner('NEW BEST!'); [0, 4, 7, 12].forEach((s, j) => blip(523 * Math.pow(2, s / 12), .14, .25 + j * .1)); vib([30, 30, 60]); }
 }
+function banner(s){ floats = floats.filter(f => !f.big); floats.push({x: W / 2, y: 300, s, c: '#fff', t: 1.4, big: 1}); }
 function burst(x, y, n, c){
   if (introReducedMotion) return;
   for (let d = 0; d < n && debris.length < 160; d++) debris.push({x, y, vx: (Math.random() - .5) * 240, vy: -Math.random() * 200, c, t: 1});
@@ -529,7 +535,7 @@ function react(e){
     case 'hit': brickNote(((e.c+.5)*CS+GX)/W*1.1-.55); drawCell(e.i); break;
     case 'cell': drawCell(e.i); break;
      case 'board': redrawAll(); break;
-    case 'milestone': floats = floats.filter(f => !f.big); floats.push({x: W / 2, y: 300, s: '×' + e.n + ' COMBO!', c: '#fff', t: 1.4, big: 1}); blip(523, .16, .18); blip(784, .16, .3); if (style !== 'clean') shake = Math.max(shake, 6); vib(30); break;
+    case 'milestone': banner('×' + e.n + ' COMBO!'); blip(523, .16, .18); blip(784, .16, .3); if (style !== 'clean') shake = Math.max(shake, 6); vib(30); break;
     case 'paddle': if (notesThisFrame < 2) blip(98, 0.15, 0.06, 'sine'); squash = 1; break;
     case 'descent': case 'crush': blip(70, .25, .18, 'sine'); if (style !== 'clean') shake = Math.max(shake, 2.5); break;
     case 'beam': beams.push({...e, t: 1}); shake = Math.max(shake, 4); break;
@@ -760,7 +766,8 @@ function render(fs = 1){
   setText(hudLvl, isDaily() ? 'DAILY' : 'SEED ' + seed);
   if (hudLives.shown !== lives) { hudLives.shown = lives; const top = Math.max(MAX_LIVES, lives); let pips = ''; for (let k = 0; k < top; k++) pips += k < lives ? '<i></i>' : '<i class="off"></i>'; hudLives.innerHTML = pips; hudLives.setAttribute('aria-label', lives + ' lives'); }
   setText(hudTmr, fmtTime(runTime));
-  setText(document.getElementById('score'),'SCORE '+Math.round(me.brickScore).toLocaleString());
+  setText(document.getElementById('score'),'SCORE '+Math.round(me.brickScore).toLocaleString()+(beaten?' · NEW BEST':goal?' · BEST '+goal.toLocaleString():''));
+  document.getElementById('dailyNow').hidden = state !== 'aim' || timerOn || isDaily();
   setText(document.getElementById('hudStatus'), seed.toUpperCase()+' · '+lives+' LIVES · '+fmtTime(runTime));
   const cleared = total ? Math.round(1000 * (1 - remaining / total)) / 1000 : 0;
   if (hudFill.shown !== cleared) { hudFill.shown = cleared; hudFill.style.transform = 'scaleX(' + cleared + ')'; }
@@ -874,10 +881,8 @@ async function copyText(t, ok){
   catch(e) { showToast(t, 8000); toast.style.pointerEvents = 'auto'; toast.style.userSelect = 'text'; }
 }
 document.getElementById('share').onclick = () => { syncURL(); copyText(shareURL(), 'board link copied'); };
-document.getElementById('daily').onclick = () => {
-  const d = new Date(), ymd = d.toISOString().slice(0,10).replace(/-/g,'');
-  seed = 'd' + ymd; startBoard(); showToast('daily challenge · ' + d.toDateString().slice(4, 10));
-};
+const todaySeed = () => 'd' + new Date().toISOString().slice(0,10).replace(/-/g,'');
+for (const id of ['daily', 'dailyNow', 'pdaily']) document.getElementById(id).onclick = () => { seed = todaySeed(); startBoard(); };
 document.getElementById('newb').onclick = () => { newBoard(); showToast('new seed ' + seed); };
 document.getElementById('soloMode').onclick = () => { setSoloMode(soloMode === 'infinite' ? 'solo' : 'infinite'); newBoard(); showToast(soloMode === 'infinite' ? 'INFINITE' : 'CLASSIC'); };
 
@@ -885,59 +890,59 @@ document.getElementById('soloMode').onclick = () => { setSoloMode(soloMode === '
 function fmtTime(ms){const m=Math.floor(ms/60000),s=(ms-m*60000)/1000;return m+':'+(s<10?'0':'')+s.toFixed(2);}
 const boardId=()=>seed+'-v4-'+style+(W===360?'':'-a'+W);
 const P=id=>document.getElementById(id);
-let panelMode=null,lastTime=0,lastNote='',boardRows=[],boardKey='',boardStatus='loading',boardSeq=0,localBest={},localHighScores={},myId='',myName='',lastRows=0,lastScore=0,lastBricks=0,lastCombo=0,lastScoreNote='',lastEndReason='';
+let panelMode=null,lastTime=0,lastNote='',boardRows=[],boardKey='',boardStatus='loading',boardSeq=0,localBest={},localHighScores={},modeBest={},boardMine=null,myId='',myName='',lastRows=0,lastScore=0,lastBricks=0,lastCombo=0,lastScoreNote='',lastEndReason='';
 try{
  myId=localStorage.getItem('brick-asmr-player-id')||'';
  if(!/^[0-9a-f-]{36}$/i.test(myId)){myId=crypto.randomUUID();localStorage.setItem('brick-asmr-player-id',myId);}
  myName=localStorage.getItem('brick-asmr-name-confirmed')==='1'?(localStorage.getItem('brick-asmr-player-name')||''):'';
  localBest=JSON.parse(localStorage.getItem('brick-asmr-best')||'{}')||{};
  localHighScores=JSON.parse(localStorage.getItem('brick-asmr-high-scores')||'{}')||{};
+ modeBest=JSON.parse(localStorage.getItem('bricks-mode-best')||'{}')||{};
 }catch(e){myId=crypto.randomUUID();}
 if(!/^[\p{L}\p{N} _.-]{2,24}$/u.test(myName))myName='';
 const previewName=myName||randomPlayerName();
 function myBest(key){return Number.isFinite(localBest[key])?localBest[key]:undefined;}
-function setLinks(){P('pfull').href='/leaderboard?metric='+(panelMode==='over'?'score':'time')+'&arena='+W+'&seed='+encodeURIComponent(seed);P('pname').textContent='Player: '+(myName||previewName)+' ✎';}
+function setLinks(){P('pfull').href='/leaderboard?metric='+(isDaily()?'daily':panelMode==='over'?'score':'time')+'&arena='+W+'&seed='+encodeURIComponent(seed);P('pname').textContent=(myName?'Player: '+myName:'SAVE AS '+previewName)+' ✎';}
 async function loadBoard(){
  const seq=++boardSeq;boardKey=boardId();boardStatus='loading';boardRows=[];renderPanel();
  try{
-  const res=await fetch('/api/leaderboard?scope=world&offset=0',{cache:'no-store'});
+  const res=await fetch('/api/leaderboard?scope=world&offset=0'+(isDaily()?'&metric=score&key='+boardKey+'&playerId='+myId:''),{cache:'no-store'});
   if(!res.ok)throw Error('Failed');
   const body=await res.json();
   if(seq!==boardSeq)return;
-  boardRows=body.entries||[];boardStatus='ready';
+  boardRows=body.entries||[];boardMine=body.personal;boardStatus='ready';
  }catch(e){if(seq===boardSeq)boardStatus='error';}
  if(seq===boardSeq)renderPanel();
 }
+function recordScore(key){
+ lastScore=Math.round(me.brickScore);lastBricks=me.bricksBroken;lastCombo=me.maxCombo;
+ try{
+  if(lastScore>Number(localHighScores[key]||0)){localHighScores[key]=lastScore;localStorage.setItem('brick-asmr-high-scores',JSON.stringify(localHighScores));}
+  if(lastScore>Number(modeBest[soloMode]||0)){modeBest[soloMode]=lastScore;localStorage.setItem('bricks-mode-best',JSON.stringify(modeBest));}
+ }catch(e){}
+}
 async function onRunOver(reason){
   lastRows=S.descent?S.descent.rows:0;
-  lastScore=Math.round(me.brickScore);
-  lastBricks=me.bricksBroken;
-  lastCombo=me.maxCombo;
   lastEndReason=reason;
   const key=boardId();
-  if(lastScore>Number(localHighScores[key]||0)){
-   localHighScores[key]=lastScore;
-   try{localStorage.setItem('brick-asmr-high-scores',JSON.stringify(localHighScores));}catch(e){}
-  }
-  lastScoreNote='SCORE '+lastScore+' · '+lastBricks+' BRICKS · '+lastCombo+' MAX COMBO';
+  recordScore(key);
+  lastScoreNote=(soloMode==='infinite'?lastRows+' ROWS · ':'')+lastBricks+' BRICKS · '+lastCombo+' MAX COMBO';
+  boardStatus='loading';
   // Let the loss be seen before the panel covers it.
   endTimer=setTimeout(()=>{endTimer=0;showMsg(msgText+'\ntap to restart');showPanel('over');},900);
-  if(lastScore<1||!myName)return;
-  try{
+  if(lastScore>0&&myName)try{
    const res=await fetch('/api/leaderboard',{method:'POST',headers:{'content-type':'application/json'},
     body:JSON.stringify({metric:'score',key,playerId:myId,name:myName,score:lastScore,bricksBroken:lastBricks,bestCombo:lastCombo})});
    if(!res.ok)throw Error('Score rejected');
    lastScoreNote+=' · WORLD SAVED';
   }catch(e){lastScoreNote+=' · LOCAL ONLY';}
-  if(panelMode==='over')renderPanel();
+  if(key!==boardId())return;
+  if(isDaily())await loadBoard();
+  else if(panelMode==='over')renderPanel();
 }
 async function onClear(ms){
  const key=boardId(),old=myBest(key);
- lastTime=ms;lastScore=Math.round(me.brickScore);lastBricks=me.bricksBroken;lastCombo=me.maxCombo;
- if(lastScore>Number(localHighScores[key]||0)){
-  localHighScores[key]=lastScore;
-  try{localStorage.setItem('brick-asmr-high-scores',JSON.stringify(localHighScores));}catch(e){}
- }
+ lastTime=ms;recordScore(key);
  const improved=old===undefined||ms<old;
  lastNote=improved?(old===undefined?'first clear!':'new best! · was '+fmtTime(old)):'best '+fmtTime(old);
  if(improved){localBest[key]=ms;try{localStorage.setItem('brick-asmr-best',JSON.stringify(localBest));}catch(e){}}
@@ -955,21 +960,25 @@ async function onClear(ms){
   if(!res.ok)throw Error('Rejected');
   lastNote+=' · score saved worldwide';
  }catch(e){lastNote+=' · score saved on device';}
- if(panelMode==='clear')renderPanel();
+ if(isDaily()&&key===boardId())await loadBoard();
+ else if(panelMode==='clear')renderPanel();
 }
-function showPanel(mode){panelMode=mode;P('panel').hidden=false;setLinks();renderPanel();if(mode!=='over')loadBoard();syncPause();if(!myName&&(mode==='clear'||mode==='over'&&lastScore>0))openNameModal(true);}
+function showPanel(mode){panelMode=mode;P('panel').hidden=false;setLinks();renderPanel();if(mode!=='over')loadBoard();syncPause();P('pretry').focus();}
 function hidePanel(){panelMode=null;P('panel').hidden=true;syncPause();}
 function emptyBoard(note){const li=document.createElement('li');li.className='empty';li.textContent=note;P('plist').append(li);}
 function renderPanel(){
  if(!panelMode)return;
+ P('panel').classList.toggle('unsaved',!myName);
+ P('pdaily').hidden=seed===todaySeed();
  if(panelMode==='over'){
-  P('ptitle').textContent=(soloMode==='infinite'?'INFINITE':'CLASSIC')+' · '+(lastEndReason==='crushed'?'CRUSHED':'OUT OF LIVES');
-  P('ptime').textContent=lastScore.toLocaleString()+' PTS · '+(soloMode==='infinite'?lastRows+' ROWS':lastBricks+' BRICKS');
+  P('ptitle').textContent=(isDaily()?'DAILY '+seed.slice(5,7)+'/'+seed.slice(7):soloMode==='infinite'?'INFINITE':'CLASSIC')+' · '+(lastEndReason==='crushed'?'CRUSHED':'OUT OF LIVES');
+  P('ptime').textContent=lastScore.toLocaleString()+' PTS';
   P('pnote').textContent=lastScoreNote;
-  P('pnext').hidden=false;P('pclose').hidden=false;P('pbrag').hidden=false;
-  P('pmodeInf').hidden=false;P('pmodeCls').hidden=false;
+  P('pmodeInf').hidden=soloMode==='infinite';P('pmodeCls').hidden=soloMode!=='infinite';
   setLinks();
-  const ol=P('plist');ol.replaceChildren();emptyBoard('BEST SCORE '+Number(localHighScores[boardId()]||lastScore).toLocaleString()+' · WORLD RANKINGS ↗');
+  P('plist').replaceChildren();
+  emptyBoard(!goal?'FIRST SCORE SET':lastScore>goal?'NEW BEST · WAS '+goal.toLocaleString():'BEST '+goal.toLocaleString()+' · '+(goal-lastScore).toLocaleString()+' SHORT');
+  if(isDaily())renderDaily();
   return;
  }
  P('pmodeInf').hidden=true;P('pmodeCls').hidden=true;
@@ -977,27 +986,35 @@ function renderPanel(){
  P('ptitle').textContent=(panelMode==='clear'?'CLEARED · ':'')+(isDaily()?'DAILY '+seed.slice(5,7)+'/'+seed.slice(7):'SEED '+seed);
  P('ptime').textContent=panelMode==='clear'?fmtTime(lastTime):(mine!==undefined?fmtTime(mine):'--:--');
  P('pnote').textContent=(panelMode==='clear'?lastNote:(mine!==undefined?'your best time':'clear a board to set a record'))+(boardStatus==='error'?' · global rankings offline':'');
- P('pnext').hidden=panelMode!=='clear';P('pclose').hidden=panelMode==='clear';
- P('pbrag').hidden=panelMode!=='clear';setLinks();
+ setLinks();
  const ol=P('plist');ol.replaceChildren();
+ if(isDaily()){renderDaily();return;}
  if(boardStatus!=='ready'){emptyBoard(boardStatus==='loading'?'Loading world scores…':'World leaderboard unavailable');return;}
  if(!boardRows.length){emptyBoard('No world records yet · be first!');return;}
- for(const [index,row] of boardRows.slice(0,10).entries()){
-  const li=document.createElement('li');if(row.playerId===myId)li.className='me';
-  const a=document.createElement('span');a.className='rk';a.textContent='#'+(index+1);
-  const b=document.createElement('span');b.className='nm';b.textContent=row.playerId===myId?'you':row.name;
-  const c=document.createElement('span');c.textContent=fmtTime(row.timeMs);
-  li.append(a,b,c);ol.append(li);
- }
+ for(const [index,row] of boardRows.slice(0,10).entries())addRow(index+1,row,fmtTime(row.timeMs));
+}
+function addRow(rank,row,value){
+ const li=document.createElement('li');if(row.playerId===myId)li.className='me';
+ const a=document.createElement('span');a.className='rk';a.textContent='#'+rank;
+ const b=document.createElement('span');b.className='nm';b.textContent=row.playerId===myId?'you':row.name;
+ const c=document.createElement('span');c.textContent=value;
+ li.append(a,b,c);P('plist').append(li);
+}
+function renderDaily(){
+ if(boardStatus!=='ready'){emptyBoard(boardStatus==='loading'?'Loading daily scores…':'Daily ranking unavailable');return;}
+ if(!boardRows.length){emptyBoard('No daily scores yet · be first!');return;}
+ const top=boardRows.slice(0,3);
+ for(const [index,row] of top.entries())addRow(index+1,row,row.score.toLocaleString());
+ if(boardMine&&!top.some(row=>row.playerId===myId))addRow(boardMine.rank,boardMine,boardMine.score.toLocaleString());
 }
 function openNameModal(forScore=false){
  P('nameTitle').textContent=forScore?'SAVE YOUR SCORE':'PLAYER NAME';
  P('nameCancel').textContent=forScore?'LATER':'CANCEL';
- P('nameInput').value=myName;P('nameInput').placeholder=previewName;
+ P('nameInput').value=myName||(forScore?previewName:'');P('nameInput').placeholder=previewName;
  P('nameError').textContent='';P('nameModal').hidden=false;P('nameInput').focus();
 }
-P('pname').onclick=()=>openNameModal();
-function closeNameModal(){P('nameModal').hidden=true;P('pname').focus();}
+P('pname').onclick=()=>openNameModal(!myName);
+function closeNameModal(){P('nameModal').hidden=true;P('pretry').focus();}
 P('nameCancel').onclick=closeNameModal;
 P('nameModal').addEventListener('pointerdown',e=>{if(e.target===P('nameModal'))closeNameModal();});
 P('nameModal').addEventListener('keydown',e=>{
@@ -1013,21 +1030,23 @@ P('nameForm').addEventListener('submit',async e=>{
  const name=P('nameInput').value.trim().normalize('NFKC');
  if(!/^[\p{L}\p{N} _.-]{2,24}$/u.test(name)){P('nameError').textContent='Use 2–24 letters, numbers, spaces, _ . or -';return;}
  myName=name;try{localStorage.setItem('brick-asmr-player-name',name);localStorage.setItem('brick-asmr-name-confirmed','1');}catch(e){}
- closeNameModal();setLinks();showToast('Leaderboard name saved');
+ closeNameModal();renderPanel();showToast('Leaderboard name saved');
  try{const res=await fetch('/api/leaderboard',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({metric:'rename',playerId:myId,name})});if(!res.ok)throw Error('Rename failed');}catch(e){showToast('Name saved locally; world rankings unavailable');}
- const saved=Object.entries(localBest).find(([key,time])=>/^[a-z0-9]{1,16}-v4-(clean|vintage|vapor)(?:-a\d{3,4})?$/.test(key)&&Number.isSafeInteger(time)&&time>0);
+ // The board just played goes first.
+ const entries=o=>[[boardId(),o[boardId()]],...Object.entries(o)];
+ const saved=entries(localBest).find(([key,time])=>/^[a-z0-9]{1,16}-v4-(clean|vintage|vapor)(?:-a\d{3,4})?$/.test(key)&&Number.isSafeInteger(time)&&time>0);
  if(saved){try{const res=await fetch('/api/leaderboard',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:saved[0],playerId:myId,name:myName,timeMs:saved[1]})});if(!res.ok)throw Error('Not saved');await loadBoard();}catch(e){showToast('Name saved locally; world rankings unavailable');}}
- const savedScore=Object.entries(localHighScores).find(([key,score])=>/^[a-z0-9]{1,16}-v4-(clean|vintage|vapor)(?:-a\d{3,4})?$/.test(key)&&Number.isSafeInteger(score)&&score>0);
+ const savedScore=entries(localHighScores).find(([key,score])=>/^[a-z0-9]{1,16}-v4-(clean|vintage|vapor)(?:-a\d{3,4})?$/.test(key)&&Number.isSafeInteger(score)&&score>0);
  if(savedScore){try{
   const res=await fetch('/api/leaderboard',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
    metric:'score',key:savedScore[0],playerId:myId,name:myName,score:savedScore[1],
    bricksBroken:savedScore[0]===boardId()?lastBricks:0,bestCombo:savedScore[0]===boardId()?lastCombo:0})});
   if(!res.ok)throw Error('Not saved');
+  if(isDaily())await loadBoard();
  }catch(e){showToast('Score name will update with your next run');}}
 });
 P('pnext').onclick=()=>newBoard();
-P('pretry').onclick=()=>startBoard();
-P('pclose').onclick=()=>hidePanel();
+P('pretry').onclick=()=>{startBoard();introT=0;};
 function setSoloMode(mode){
  soloMode = mode === 'infinite' ? 'infinite' : 'solo';
  try { localStorage.setItem(SOLO_MODE_KEY, soloMode); } catch (e) {}
@@ -1043,7 +1062,7 @@ P('pbrag').onclick=()=>{
   +'\nCHALLENGE '+shareURL();
  copyText(t,'Challenge copied');
 };
-P('top').onclick=()=>{location.href='/leaderboard?metric='+(soloMode==='infinite'?'score':'time')+'&arena='+W+'&seed='+encodeURIComponent(seed);};
+P('top').onclick=()=>{location.href='/leaderboard?metric='+(isDaily()?'daily':soloMode==='infinite'?'score':'time')+'&arena='+W+'&seed='+encodeURIComponent(seed);};
 function syncPause(){ paused = !P('hudMenu').hidden || !P('panel').hidden; if(paused)brickMusic.clearQueue(); }
 P('hudMenuToggle').onclick=()=>{const opened=P('hudMenu').hidden;P('hudMenu').hidden=!opened;P('hudMenuToggle').setAttribute('aria-expanded',String(opened));P('hudMenuToggle').textContent=opened?'×':'☰';P('hudMenuToggle').setAttribute('aria-label',opened?'Close menu':'Open menu');if(opened){for(const k in keys)keys[k]=false;P('hudMenu').querySelector('a,button')?.focus();}syncPause();};
 function closeMenu(restoreFocus=false){const open=!P('hudMenu').hidden;P('hudMenu').hidden=true;P('hudMenuToggle').setAttribute('aria-expanded','false');P('hudMenuToggle').textContent='☰';P('hudMenuToggle').setAttribute('aria-label','Open menu');if(open&&restoreFocus===true)P('hudMenuToggle').focus();syncPause();}

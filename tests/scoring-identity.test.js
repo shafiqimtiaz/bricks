@@ -9,9 +9,9 @@ const uuid="123e4567-e89b-12d3-a456-426614174000";
 
 test("Solo Classic and Infinite save broken-brick scores with the confirmed player name",()=>{
  assert.match(soloHtml,/onRunOver\(e.reason\)/);
- assert.match(soloHtml,/if\(lastScore<1\|\|!myName\)return/);
+ assert.match(soloHtml,/if\(lastScore>0&&myName\)try/);
  assert.match(soloHtml,/if\(lastScore>0\)try/);
- assert.match(soloHtml,/if\(!myName&&\(mode==='clear'\|\|mode==='over'&&lastScore>0\)\)openNameModal\(true\)/);
+ assert.match(soloHtml,/'SAVE AS '\+previewName/);
  assert.match(soloHtml,/localStorage\.setItem\('brick-asmr-name-confirmed','1'\)/);
  assert.match(multiHtml,/lastPromptedRound/);
  assert.match(multiHtml,/profileName/);
@@ -81,7 +81,7 @@ test("result sharing preserves seed and mode without sharing player identity",()
   assert.doesNotMatch(url.href,/player|name|identity|score=/i);
  }
  assert.match(soloHtml,/incomingMode === 'solo' \|\| incomingMode === 'infinite'/);
- assert.match(soloHtml,/P\('pretry'\)\.onclick=\(\)=>startBoard\(\)/);
+ assert.match(soloHtml,/P\('pretry'\)\.onclick=\(\)=>\{startBoard\(\);introT=0;\}/);
  assert.match(soloHtml,/P\('pnext'\)\.onclick=\(\)=>newBoard\(\)/);
  assert.match(soloHtml,/lastScore\+' · '\+lastBricks/);
 });

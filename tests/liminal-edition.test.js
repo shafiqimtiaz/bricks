@@ -61,7 +61,7 @@ test("new leaderboard supports swipeable time/score views while retaining the CR
  assert.match(leaderboardHtml,/id="bestScore"/);
  assert.match(leaderboardHtml,/touchstart/);
  assert.match(leaderboardHtml,/touchend/);
- assert.match(leaderboardHtml,/&metric='\+metric/);
+ assert.match(leaderboardHtml,/'&metric='\+\(metric==='daily'\?'score&key='\+dailyKey:metric\)/);
  assert.match(soloHtml,/metric:'score'/);
  assert.match(soloHtml,/bricksBroken:lastBricks,bestCombo:lastCombo/);
 });
@@ -79,7 +79,7 @@ test("Best Time and Best Score use separate world-ranked tables",async()=>{
   const data=await response.json();assert.deepEqual(data.entries,[]);
  }
  assert.ok(sqls.some(s=>s.includes("FROM leaderboard_times ORDER BY best_ms ASC")));
- assert.ok(sqls.some(s=>s.includes("FROM leaderboard_scores WHERE board_key GLOB '*-v4-*' ORDER BY best_score DESC")));
+ assert.ok(sqls.some(s=>s.includes("FROM leaderboard_scores WHERE board_key GLOB ? ORDER BY best_score DESC")));
 });
 
 test("score saving records bricks and combo separately without a time",async()=>{

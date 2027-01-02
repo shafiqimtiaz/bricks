@@ -32,7 +32,7 @@ main{position:relative;z-index:1;width:min(100%,720px);margin:0 auto;padding:cla
 .hero{padding:clamp(22px,4vh,36px) 0 16px;text-align:center}
 h1{margin:0;color:var(--ink);font-size:clamp(15px,3vw,20px);line-height:1.7;letter-spacing:.11em;font-weight:400;text-shadow:0 0 22px #d8eee51b}
 .identity{max-width:560px;margin:8px auto 0;color:var(--quiet);font-size:clamp(7px,1.5vw,9px);line-height:1.8;letter-spacing:.02em}
-.metric-tabs{display:grid;grid-template-columns:1fr 1fr;width:min(100%,254px);margin:20px auto 0;border-bottom:1px solid var(--line)}
+.metric-tabs{display:grid;grid-template-columns:1fr 1fr 1fr;width:min(100%,254px);margin:20px auto 0;border-bottom:1px solid var(--line)}
 .metric-tabs button{min-height:42px;padding:9px 12px;color:var(--dim);border:0;border-bottom:1px solid transparent;background:transparent;font-size:9px;letter-spacing:.12em}
 .metric-tabs button:hover{color:var(--ink)}
 .metric-tabs button[aria-pressed="true"]{color:var(--accent);border-bottom-color:var(--accent);text-shadow:0 0 18px #b8d9c91c}
@@ -112,6 +112,7 @@ body{text-shadow:0 0 5px #b8eadb19}
  <div class="metric-tabs" role="group" aria-label="Leaderboard category">
   <button id="bestTime" type="button" aria-label="Best time" aria-pressed="true">TIME</button>
   <button id="bestScore" type="button" aria-label="Best score" aria-pressed="false">SCORE</button>
+  <button id="bestDaily" type="button" aria-label="Today's daily board" aria-pressed="false">DAILY</button>
  </div>
 </section>
 <section aria-label="World rankings" id="rankingArea">
@@ -136,28 +137,30 @@ body{text-shadow:0 0 5px #b8eadb19}
 (()=>{
 const P=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-let metric=params.get('metric')==='time'?'time':'score';
+const METRICS={time:'bestTime',score:'bestScore',daily:'bestDaily'},ORDER=Object.keys(METRICS);
+let metric=ORDER.includes(params.get('metric'))?params.get('metric'):'score';
+const today='d'+new Date().toISOString().slice(0,10).replace(/-/g,''),dailyKey=today+'-v4-vintage';
 let localScore={};try{localScore=JSON.parse(localStorage.getItem('brick-asmr-high-scores')||'{}')||{};}catch{}
-const seed=/^[a-z0-9]{1,16}$/.test(params.get('seed')||'')?params.get('seed'):'d'+new Date().toISOString().slice(0,10).replace(/-/g,'');
+const seed=/^[a-z0-9]{1,16}$/.test(params.get('seed')||'')?params.get('seed'):today;
 const arenaParam=params.get('arena')||'';
 const arenaWidth=/^\d{3,4}$/.test(arenaParam)?Number(arenaParam):360;
 const game=new URL('/?arena='+arenaWidth,location.origin);game.hash=seed;
 document.querySelector('.back').href=game.pathname+game.search+game.hash;
-P('play').href=game.pathname+game.search+game.hash;
 let playerId='',localBest={};
 try{playerId=localStorage.getItem('brick-asmr-player-id')||'';localBest=JSON.parse(localStorage.getItem('brick-asmr-best')||'{}')||{};}catch{}
 const fmt=ms=>{const m=Math.floor(ms/60000),s=(ms-m*60000)/1000;return m+':'+(s<10?'0':'')+s.toFixed(2)};
 const isV4Key=key=>/^[a-z0-9]{1,16}-v4-(?:clean|vintage|vapor)(?:-a\d{3,4})?$/.test(key);
 const best=Math.min(Infinity,...Object.entries(localBest).filter(([key,value])=>isV4Key(key)&&Number.isFinite(value)).map(([,value])=>value));
 const scoreBest=Math.max(0,...Object.entries(localScore).filter(([key,value])=>isV4Key(key)&&Number.isFinite(value)).map(([,value])=>value));
-const metricValue=r=>metric==='score'?Number(r.score||0).toLocaleString():fmt(r.timeMs);
+const metricValue=r=>metric==='time'?fmt(r.timeMs):Number(r.score||0).toLocaleString();
 function updateMetricLabels(){
- P('bestTime').setAttribute('aria-pressed',String(metric==='time'));
- P('bestScore').setAttribute('aria-pressed',String(metric==='score'));
- P('bestLabel').textContent=metric==='score'?'TOP SCORE':'BEST TIME';
- P('valueLabel').textContent=metric==='score'?'SCORE':'TIME';
- P('mine').textContent=metric==='score'?(scoreBest?scoreBest.toLocaleString():'--'):(Number.isFinite(best)?fmt(best):'--:--');
- P('fastest').textContent=metric==='score'?'--':'--:--';
+ for(const name of ORDER)P(METRICS[name]).setAttribute('aria-pressed',String(metric===name));
+ const time=metric==='time',mine=metric==='daily'?Number(localScore[dailyKey])||0:scoreBest;
+ P('bestLabel').textContent=time?'BEST TIME':'TOP SCORE';
+ P('valueLabel').textContent=time?'TIME':'SCORE';
+ P('mine').textContent=time?(Number.isFinite(best)?fmt(best):'--:--'):(mine?mine.toLocaleString():'--');
+ P('fastest').textContent=time?'--:--':'--';
+ P('play').href=metric==='daily'?'/#'+today:game.pathname+game.search+game.hash;
 }
 updateMetricLabels();
 const cell=(cls,text)=>{const n=document.createElement('div');n.className=cls;n.textContent=text;return n};
@@ -178,21 +181,21 @@ let offset=0,hasMore=false,loading=false,run=0;
 function renderRows(entries,first,personal){
  if(first){
   P('rows').replaceChildren();
-  P('fastest').textContent=entries.length?metricValue(entries[0]):(metric==='score'?'--':'--:--');
-  if(!entries.length){empty(metric==='score'?'NO SCORES':'NO TIMES');return;}
+  P('fastest').textContent=entries.length?metricValue(entries[0]):(metric==='time'?'--:--':'--');
+  if(!entries.length){empty(metric==='time'?'NO TIMES':'NO SCORES');return;}
  }
  if(first&&personal&&!entries.some(r=>r.playerId===playerId)){
   const mine=cell('entry mine',''),label=cell('name',personal.name);
   label.append(cell('board-seed',boardLabel(personal.boardKey)));
   label.append(cell('me-tag','YOU'));
-  mine.append(cell('rank','YOU'),label,cell('value',metricValue(personal)));
+  mine.append(cell('rank',personal.rank?'#'+personal.rank:'YOU'),label,cell('value',metricValue(personal)));
   P('rows').append(mine);
  }
  for(const [i,r] of entries.entries()){
   const rank=offset+i+1;
   const item=cell('entry'+(rank===1?' first':'')+(r.playerId===playerId?' mine':''),'');
   const user=cell('name',r.name);
-  user.append(cell('board-seed',boardLabel(r.boardKey)+(metric==='score'?' · '+r.bricksBroken+' BRICKS · '+r.bestCombo+'×':'')));
+  user.append(cell('board-seed',boardLabel(r.boardKey)+(metric==='time'?'':' · '+r.bricksBroken+' BRICKS · '+r.bestCombo+'×')));
   if(r.playerId===playerId)user.append(cell('me-tag','YOU'));
   item.append(cell('rank','#'+String(rank).padStart(2,'0')),user,cell('value',metricValue(r)));
   P('rows').append(item);
@@ -209,7 +212,7 @@ async function load(reset=false){
  }
  P('refresh').disabled=true;P('more').disabled=true;P('updated').textContent='◌ SYNC';
  try{
-  const res=await fetch('/api/leaderboard?scope=world&offset='+offset+'&metric='+metric+'&playerId='+encodeURIComponent(playerId),{cache:'no-store'});
+  const res=await fetch('/api/leaderboard?scope=world&offset='+offset+'&metric='+(metric==='daily'?'score&key='+dailyKey:metric)+'&playerId='+encodeURIComponent(playerId),{cache:'no-store'});
   if(!res.ok)throw Error('Network error');
   const data=await res.json();
   if(call!==run)return;
@@ -237,6 +240,8 @@ function setMetric(next){
 }
 P('bestTime').onclick=()=>setMetric('time');
 P('bestScore').onclick=()=>setMetric('score');
+P('bestDaily').onclick=()=>setMetric('daily');
+const neighbour=step=>ORDER[Math.max(0,Math.min(ORDER.length-1,ORDER.indexOf(metric)+step))];
 const ranking=P('rankingArea');
 let startX=null,startY=null;
 ranking.addEventListener('touchstart',e=>{if(e.touches.length===1){startX=e.touches[0].clientX;startY=e.touches[0].clientY;}},{passive:true});
@@ -244,11 +249,11 @@ ranking.addEventListener('touchend',e=>{
  if(startX===null||!e.changedTouches.length)return;
  const dx=e.changedTouches[0].clientX-startX,dy=e.changedTouches[0].clientY-startY;
  startX=startY=null;
- if(Math.abs(dx)>=65&&Math.abs(dx)>Math.abs(dy)*1.5)setMetric(dx<0?'score':'time');
+ if(Math.abs(dx)>=65&&Math.abs(dx)>Math.abs(dy)*1.5)setMetric(neighbour(dx<0?1:-1));
 },{passive:true});
 ranking.addEventListener('keydown',e=>{
  if(e.target.tagName==='BUTTON'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
-  e.preventDefault();setMetric(e.key==='ArrowRight'?'score':'time');P(e.key==='ArrowRight'?'bestScore':'bestTime').focus();
+  e.preventDefault();setMetric(neighbour(e.key==='ArrowRight'?1:-1));P(METRICS[metric]).focus();
  }
 });
 P('refresh').onclick=()=>load(true);

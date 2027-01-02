@@ -17,16 +17,21 @@ async function api(req,env,url){
     const playerId=url.searchParams.get('playerId')||'';
     if(playerId&&!ID.test(playerId))return json({error:'Invalid player'},400);
     if(!Number.isSafeInteger(offsetRaw)||offsetRaw<0||offsetRaw>1000000)return json({error:'Invalid offset'},400);
+    // A key narrows the score ranking to one board, such as the daily.
+    const board=url.searchParams.get('key');
+    if(board&&!KEY.test(board))return json({error:'Invalid challenge'},400);
+    const boards=metric==='score'?[board||'*-v4-*']:[];
     const db=env.DB.withSession('first-unconstrained');
     const sql=metric==='score'
-     ?"SELECT board_key AS boardKey, player_id AS playerId, player_name AS name, best_score AS score, bricks_broken AS bricksBroken, best_combo AS bestCombo FROM leaderboard_scores WHERE board_key GLOB '*-v4-*' ORDER BY best_score DESC, best_combo DESC, bricks_broken DESC, updated_at ASC, player_id ASC LIMIT 51 OFFSET ?"
+     ?"SELECT board_key AS boardKey, player_id AS playerId, player_name AS name, best_score AS score, bricks_broken AS bricksBroken, best_combo AS bestCombo FROM leaderboard_scores WHERE board_key GLOB ? ORDER BY best_score DESC, best_combo DESC, bricks_broken DESC, updated_at ASC, player_id ASC LIMIT 51 OFFSET ?"
      :"SELECT board_key AS boardKey, player_id AS playerId, player_name AS name, best_ms AS timeMs FROM leaderboard_times ORDER BY best_ms ASC, updated_at ASC, player_id ASC, board_key ASC LIMIT 51 OFFSET ?";
-    const list=await db.prepare(sql).bind(offsetRaw).all();
-     const count=await db.prepare(metric==='score'?"SELECT COUNT(DISTINCT player_id) AS n FROM leaderboard_scores WHERE board_key GLOB '*-v4-*'":"SELECT COUNT(DISTINCT player_id) AS n FROM leaderboard_times").first();
+    const list=await db.prepare(sql).bind(...boards,offsetRaw).all();
+     const count=await db.prepare(metric==='score'?"SELECT COUNT(DISTINCT player_id) AS n FROM leaderboard_scores WHERE board_key GLOB ?":"SELECT COUNT(DISTINCT player_id) AS n FROM leaderboard_times").bind(...boards).first();
     const entries=list.results||[];
     const personal=playerId?await db.prepare(metric==='score'
-     ?"SELECT board_key AS boardKey, player_id AS playerId, player_name AS name, best_score AS score, bricks_broken AS bricksBroken, best_combo AS bestCombo FROM leaderboard_scores WHERE player_id=? ORDER BY best_score DESC LIMIT 1"
-     :"SELECT board_key AS boardKey, player_id AS playerId, player_name AS name, best_ms AS timeMs FROM leaderboard_times WHERE player_id=? ORDER BY best_ms ASC LIMIT 1").bind(playerId).first():null;
+     ?"SELECT board_key AS boardKey, player_id AS playerId, player_name AS name, best_score AS score, bricks_broken AS bricksBroken, best_combo AS bestCombo FROM leaderboard_scores WHERE player_id=? AND board_key GLOB ? ORDER BY best_score DESC LIMIT 1"
+     :"SELECT board_key AS boardKey, player_id AS playerId, player_name AS name, best_ms AS timeMs FROM leaderboard_times WHERE player_id=? ORDER BY best_ms ASC LIMIT 1").bind(playerId,...boards).first():null;
+    if(board&&personal&&metric==='score')personal.rank=1+(await db.prepare('SELECT COUNT(*) AS n FROM leaderboard_scores WHERE board_key=? AND best_score>?').bind(board,personal.score).first()).n;
     return json({entries:entries.slice(0,50),totalPlayers:count?.n||0,hasMore:entries.length>50,nextOffset:offsetRaw+50,personal});
    }catch(e){console.error('world leaderboard GET',e);return json({error:'Leaderboard unavailable'},503);}
   }

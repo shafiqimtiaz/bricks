@@ -46,15 +46,15 @@ test("first visit folds the BRICKS reveal into the existing seed card",()=>{
  assert.ok(links,"result leaderboard links exist");
  const values={};
  const P=id=>({set href(value){values[id]=value;},set textContent(value){values[id]=value;}});
- new Function("P","panelMode","W","seed","myName","previewName",links+";setLinks()") (P,"over",1280,"face123","Player","Preview");
+ new Function("P","panelMode","W","seed","myName","previewName","isDaily",links+";setLinks()") (P,"over",1280,"face123","Player","Preview",()=>false);
  assert.equal(values.pfull,"/leaderboard?metric=score&arena=1280&seed=face123");
- new Function("P","panelMode","W","seed","myName","previewName",links+";setLinks()") (P,"clear",320,"daily", "Player","Preview");
+ new Function("P","panelMode","W","seed","myName","previewName","isDaily",links+";setLinks()") (P,"clear",320,"daily", "Player","Preview",()=>false);
  assert.equal(values.pfull,"/leaderboard?metric=time&arena=320&seed=daily");
  const menuLink=soloHtml.match(/P\('top'\)\.onclick=\(\)=>\{location\.href=[^;]+;\};/)?.[0];
  assert.ok(menuLink,"menu scores action exists");
  let onTopClick;
  const location={};
- new Function("P","soloMode","W","seed","location",menuLink)(id=>({set onclick(fn){onTopClick=fn;}}),"infinite",1280,"face123",location);
+ new Function("P","soloMode","W","seed","location","isDaily",menuLink)(id=>({set onclick(fn){onTopClick=fn;}}),"infinite",1280,"face123",location,()=>false);
  onTopClick();
  assert.equal(location.href,"/leaderboard?metric=score&arena=1280&seed=face123");
 });
