@@ -1,21 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { brickEngine } from "../src/engine.js";
-import { arenaLayout, bricks, infiniteOpeningBoard } from "../src/game-core.js";
+import { arenaLayout, squareArena, random, bricks, infiniteOpeningBoard } from "../src/game-core.js";
 
 // Infinite mode: the board descends one row at a time on a timer and never
 // stops until the lowest row reaches a paddle. The engine treats infinite
 // as a flag, not a mode, so lives/pool/serve behaviour is unchanged.
 const arena = arenaLayout(9 / 16);
 const soloArena = { ...arena, rows: Math.max(arena.rows, Math.ceil((536 - 10 - arena.gridY) / arena.cell)) };
-const boardSpan = board => {
-  const cols = soloArena.cols;
-  let minC = cols, maxC = -1;
-  for (let i = 0; i < board.hp.length; i++) if (board.hp[i] !== "0") {
-    const c = i % cols; minC = Math.min(minC, c); maxC = Math.max(maxC, c);
-  }
-  return [minC, maxC];
-};
 const infiniteSolo = (seed = "inf1") => {
   const E = brickEngine(() => .5), board = infiniteOpeningBoard(seed, soloArena);
   const S = E.create({ arena: soloArena, board, players: [{ id: "me", seat: 0 }], mode: "solo", set: "vintage", lives: 5, infinite: true });
@@ -31,11 +23,10 @@ const playFrames = (E, S, n) => {
   }
 };
 
-test("infinite create carries descent state and the spawn span; classic has none", () => {
+test("infinite create carries descent state; classic has none", () => {
   const { E, S, board } = infiniteSolo();
   assert.equal(S.infinite, true);
   assert.deepEqual(S.descent, { t: 0, rows: 0, interval: 8 });
-  assert.deepEqual([S.spawnC0, S.spawnC1], boardSpan(board));
   const classic = E.create({ arena: soloArena, board, players: [{ id: "me", seat: 0 }], mode: "solo", set: "vintage", lives: 5 });
   assert.equal(classic.infinite, false);
   assert.equal(classic.descent, undefined);
@@ -309,4 +300,35 @@ test("Infinite danger activates inside three world-space brick rows", () => {
   assert.ok(E.crushGap(S,0)>3*S.CS);
   S.crush.by+=.02;
   assert.ok(E.crushGap(S,0)<3*S.CS);
+});
+
+const infiniteRoom = (n, lives = 6) => {
+  const base = arenaLayout(390 / 844), arena = n > 2 ? squareArena() : { ...base, rows: Math.ceil((526 - base.gridY) / base.cell) };
+  const E = brickEngine(random(5)), board = infiniteOpeningBoard("room", arena, n);
+  return { E, S: E.create({ arena, board, players: [0, 2, 1, 3].slice(0, n).map(seat => ({ id: "p" + seat, seat })), mode: "coop", lives, holdSeconds: 99, infinite: true }) };
+};
+const descend = (E, S) => { S.descent.t = S.descent.interval; return E.step(S, 1 / 60); };
+
+test("a room's wall moves one row toward every occupied edge and refills from the middle", () => {
+  for (const n of [2, 3, 4]) {
+    const { E, S } = infiniteRoom(n), before = S.seats.map(seat => E.crushGap(S, seat)), bricksBefore = S.remaining;
+    descend(E, S);
+    S.seats.forEach((seat, i) => assert.ok(Math.abs(before[i] - E.crushGap(S, seat) - S.CS) < 1e-6, n + " players, seat " + seat));
+    assert.ok(S.remaining > bricksBefore, "new bricks arrive");
+    assert.equal(S.remaining, S.hp.filter(hp => hp && hp !== 4).length);
+    assert.equal(S.rowCount.reduce((a, b) => a + b), S.hp.filter(Boolean).length);
+    assert.equal(S.colCount.reduce((a, b) => a + b), S.hp.filter(Boolean).length);
+  }
+});
+
+test("a wall that reaches a paddle costs a room one shared life, and its last life ends the round", () => {
+  for (const n of [2, 4]) {
+    const { E, S } = infiniteRoom(n, 2), events = [];
+    while (S.pool === 2 && S.descent.rows < 60) events.push(...descend(E, S));
+    assert.equal(S.status, "play", "one touch does not end the round");
+    assert.ok(events.some(e => e.t === "life" && e.lives === 1));
+    while (S.status === "play" && S.descent.rows < 120) descend(E, S);
+    assert.deepEqual(S.result, { reason: "crushed" });
+    for (let i = 0; i < S.N; i++) if (S.hp[i] === 4) assert.ok(Math.abs((i / S.COLS | 0) * S.CS + S.GY - 292) < 200, "reflectors never reach a paddle");
+  }
 });

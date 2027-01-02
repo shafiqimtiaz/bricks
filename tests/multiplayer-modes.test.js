@@ -451,3 +451,14 @@ test("all four authenticated players receive the same authoritative world", asyn
   assert.deepEqual(worlds[0].balls.map(b => b[4]).sort(), [0, 1, 2, 3], "one held serve each");
   assert.ok(worlds[0].balls.every(b => b[5] === 1));
 });
+
+test("infinite: the snapshot carries the colours of bricks that arrived after the start", () => {
+  const room = makeRoom(server, "infinite", 2), S = room.sim, inst = roomInstance(server, room);
+  S.descent.t = S.descent.interval;
+  run(inst, .1);
+  assert.equal(S.descent.rows, 1);
+  const { board } = inst.snapshot();
+  assert.equal(board.colors, Array.from(S.col, c => c.toString(16)).join(""));
+  assert.equal(board.colors.length, board.hp.length);
+  assert.equal(room.arena.rows * room.arena.cols, board.hp.length);
+});

@@ -380,7 +380,11 @@ function createASMR(host){
 // Infinite Solo starts with a V4 face near the ceiling and leaves room for the
 // incoming rows to advance. Multiplayer retains its symmetric shared formation.
 function infiniteOpeningBoard(seed,arena,players=1){
- if(players!==1)return bricks(seed,players,arena);
+ if(players!==1){
+  // The round's grid may run on past the formation, down to the paddle line.
+  const board=bricks(seed,players,arena.square?arena:{...arena,rows:arenaLayout(arena.width/arena.height).rows}),pad=value=>value.padEnd(arena.cols*arena.rows,"0");
+  return {...board,arena,hp:pad(board.hp),colors:pad(board.colors),powerups:pad(board.powerups)};
+ }
  const openingRows=Math.min(arena.rows-4,Math.max(12,Math.floor(arena.rows*.48)));
  const original=bricks(seed,1,{...arena,rows:openingRows});
  const size=arena.cols*arena.rows,pad=value=>value.padEnd(size,"0");
