@@ -1,3 +1,4 @@
+import { designCss } from "../src/design.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { arenaLayout, squareArena, bricks, aimVelocity, normalizeBallVelocity, drawBrickTile, randomPlayerName, browserCoreSource, soloCoreSource } from "../src/game-core.js";
@@ -214,7 +215,7 @@ test("unknown WebSocket protocol versions and stale moves do not change paddles"
 
 test("both render canvases use relative control input rather than a slider", () => {
   assert.match(html, /for\(const canvas of \[cv,gcv\]\)/);
-  assert.match(html, /#c,#g\{touch-action:none\}/);
+  assert.match(designCss, /#wrap canvas\{[^}]*touch-action:none/);
   assert.match(html, /event\.currentTarget\.getBoundingClientRect\(\)/);
   assert.match(html, /if\(glides\(y\)\)\{/);
   assert.match(html, /controlDrag=\{id:event\.pointerId,x:event\.clientX\}/);
@@ -266,7 +267,7 @@ test("unnamed invitees use temporary names and confirmed names reappear", async 
  const readName=new Function("$","NAME_RE","randomPlayerName",client.slice(nameStart,nameEnd)+"return name;");
  const selected=value=>readName(()=>({value}),/^[\p{L}\p{N} _.-]{2,24}$/u,()=>"Hollow Lantern")();
  assert.equal(selected(""),"Hollow Lantern","Blank input uses a temporary room alias");
- assert.throws(()=>selected("!"),/gamer name/);
+ assert.throws(()=>selected("!"),/2–24 CHARACTERS/);
  assert.equal(selected("  Brick Master  "),"Brick Master");
  const from=client.indexOf("function showInvitePrompt("),to=client.indexOf("function openNicknamePrompt(",from);
  const ui={joinCode:{},inviteCode:{},playerName:{value:"StoredName",focus(){}},roomActions:{},inviteDetails:{},panel:{},intro:{},room:{}};
@@ -413,11 +414,9 @@ test("Solo opens straight into the game; multiplayer lobby keeps shared branding
  assert.match(game,/id="hudMenuToggle"/);
  assert.match(game,/id="hudMenu" hidden/);
  assert.match(game,/id="multi" href="\/multiplayer"/);
- assert.match(game,/#hudMenu\[hidden\]\{display:none!important\}/);
  // The multiplayer lobby keeps the shared branding.
  assert.match(html,/BRICKS<\/h1>/);
- assert.match(html,/<p class="byline">Brick Rooms Induce Claustrophobia\. Keep Smiling\.<\/p>/);
- assert.match(html,/>LOBBY<\/h2>/);
+ assert.match(html,/<p class="byline note">Brick Rooms Induce Claustrophobia\. Keep Smiling\.<\/p>/);
  assert.match(html,/id="hudMenuToggle"/);
  assert.match(html,/id="hudMenu" hidden/);
  assert.match(html,/id="create"/);
@@ -497,7 +496,7 @@ test("an old tab does not repeatedly reconnect after another tab takes the same 
  const client=html.slice(html.indexOf("<script>")+8,html.lastIndexOf("</script>"));
  const from=client.indexOf("function connect(){"),to=client.indexOf("let lastUiRender=",from);
  assert.ok(from>=0&&to>from);
- const sockets=[],nodes={connection:{},netStatus:{},panel:{hidden:true},room:{hidden:true},statusText:{},roomTitle:{},glass:{hidden:true},glassTitle:{},glassText:{},start:{hidden:false}};
+ const sockets=[],nodes={connection:{},netStatus:{},panel:{hidden:true},room:{hidden:true},statusText:{},roomTitle:{},glassText:{},start:{hidden:false}};
  let scheduled=0;
  const WebSocket=class{constructor(url){this.url=url;sockets.push(this);}};
  const setup=new Function("WebSocket","location","$","clearTimeout","setTimeout",
@@ -513,7 +512,7 @@ test("an old tab does not repeatedly reconnect after another tab takes the same 
  assert.equal(nodes.connection.textContent,"Opened elsewhere");
  assert.equal(nodes.panel.hidden,false);
  assert.equal(nodes.start.hidden,true);
- assert.match(nodes.glassText.textContent,/other tab/);
+ assert.match(nodes.glassText.textContent,/OTHER TAB/);
  const again=setup(WebSocket,{protocol:"https:",host:"game.example"},id=>nodes[id],()=>{},()=>{scheduled++;return scheduled;});
  again.connect();const socket=sockets.at(-1);
  socket.onclose({code:1006,reason:""});

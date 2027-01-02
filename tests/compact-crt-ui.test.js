@@ -1,3 +1,4 @@
+import { designCss } from "../src/design.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -6,18 +7,16 @@ import { soloHtml } from "./helpers.js";
 const rankings=readFileSync(new URL("../src/leaderboard.html",import.meta.url),"utf8");
 
 test("Solo menu keeps horror identity across both columns and uses compact touch targets",()=>{
- const css=soloHtml.slice(soloHtml.indexOf("<style>"),soloHtml.indexOf("</style>"));
  assert.match(soloHtml,/class="menuIdentity"/);
- assert.match(soloHtml,/<strong>BRICKS<\/strong>/);
+ assert.match(soloHtml,/>BRICKS<\/div>/);
  const menu=soloHtml.slice(soloHtml.indexOf('<div class="menuIdentity">'),soloHtml.indexOf('</div>',soloHtml.indexOf('<div class="menuIdentity">')));
  assert.doesNotMatch(menu,/Brick Rooms Induce Claustrophobia/);
- assert.match(css,/#hud #hudMenu \.menuIdentity\s*\{\s*grid-column:1\/-1/);
- assert.match(css,/width:min\(82vw,320px\);min-width:0;box-sizing:border-box/);
- assert.match(css,/min-height:42px/);
- assert.match(css,/max-height:min\(75vh,520px\)/);
+ assert.match(designCss,/\.menuIdentity\{grid-column:1\/-1/);
+ assert.match(designCss,/#hudMenu>:is\(a,button\)\{[^}]*min-height:44px/);
+ assert.match(designCss,/#hudMenu\{[^}]*overflow-y:auto/);
  assert.match(soloHtml,/id="score" class="score"/);
  assert.match(soloHtml,/MULTIPLAYER/);
- assert.match(css,/#hud>#score\{flex:0 1 auto;min-width:0;max-width:52%;overflow:hidden;text-overflow:ellipsis/);
+ assert.match(soloHtml,/#score\{[^}]*overflow:hidden;text-overflow:ellipsis/);
 });
 
 test("high scores show rankings above the fold and keep a three-column mobile strip",()=>{

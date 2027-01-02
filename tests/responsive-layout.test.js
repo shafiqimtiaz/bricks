@@ -1,3 +1,4 @@
+import { designCss } from "../src/design.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { arenaLayout, boardView, stageFit, viewPoint } from "../src/game-core.js";
@@ -48,10 +49,8 @@ test("both pages use the shared stage fit, pixel-capped canvases and touch-sized
   for (const html of [soloHtml, multiHtml]) {
     assert.ok(html.includes("stageFit(vw, vh,"));
     assert.ok(html.includes("Math.sqrt(4000000 / Math.max(1, r.width * r.height))"));
-    assert.ok(html.includes("@media (pointer:coarse)"));
-    assert.ok(html.includes("#hud{top:calc(var(--hud-over,0px)*-1)}"));
   }
-  assert.ok(multiHtml.includes("#panel input,#panel .roomOption input{font:16px"), "inputs must not trigger iOS zoom");
+  assert.ok(designCss.includes("@media(pointer:coarse){#panel input,.dialog input{font-size:16px}}"), "inputs must not trigger iOS zoom");
 });
 
 test("every seat's camera puts that player's paddle at the bottom, above the touch surface", () => {

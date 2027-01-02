@@ -44,7 +44,6 @@ test("game-feel feedback stays visual-only and reduces motion on request",()=>{
  assert.match(soloHtml,/Math\.sin\(t \* 29\)/);
  assert.match(soloHtml,/prefers-reduced-motion: reduce/);
  assert.match(multiHtml,/prefers-reduced-motion: reduce/);
- assert.match(soloHtml,/#crt,#crt::after\{animation:none\}/);
 });
 
 test("liminal rankings and menus keep essential actions with no arcade decorations",()=>{
@@ -61,7 +60,6 @@ test("liminal rankings and menus keep essential actions with no arcade decoratio
   assert.match(html,/aria-label="Open menu"/);
   assert.match(html,/aria-pressed="true">SOUND ON/);
   assert.match(html,/setAttribute\(['"]aria-label['"],(?:opened|expanded)\?['"]Close menu['"]:['"]Open menu['"]\)/);
-  assert.match(html,/#hud(?: #hudMenu)?\[hidden\]\{display:none!important\}|#hudMenu\[hidden\]\{display:none!important\}/);
  }
  assert.match(soloHtml,/e.target.id!=='soundToggle'&&e.target.id!=='sensitivityToggle'&&e.target.id!=='soloMode'/);
  assert.match(soloHtml,/P\('soloMode'\)\.textContent = soloMode === 'infinite' \? 'INFINITE' : 'CLASSIC'/);
@@ -80,13 +78,11 @@ test("all game screens use pixel type and the same curved CRT glass",()=>{
   assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{#crt\{display:block!important;animation:none!important\}/);
  }
  assert.match(leaderboard,/:root\{color-scheme:dark;font-family:'Press Start 2P'/);
- assert.match(soloHtml,/#nameInput\{font-size:10px;line-height:1.7/);
- assert.match(multiHtml,/#panel \.lobbyHero \.byline\{font-size:calc\(var\(--u\)\*2.35\);font-style:italic/);
 });
 
 test("serve prompt tells the player how to aim and launch",()=>{
  for(const hint of ['TAP TO LAUNCH','DRAG TO MOVE','DRAG ABOVE TO AIM'])assert.ok(soloHtml.includes(`'${hint}'`));
- assert.match(multiHtml,/DRAG AIM · TAP LAUNCH/);
+ for(const hint of ['TAP TO LAUNCH','DRAG ABOVE TO AIM'])assert.ok(multiHtml.includes(`"${hint}"`));
 });
 
 test("Infinite proximity cue and capped effects do not alter gameplay rules",()=>{

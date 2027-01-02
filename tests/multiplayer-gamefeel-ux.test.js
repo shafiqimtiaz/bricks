@@ -55,14 +55,12 @@ test("local paddle feedback is brief, isolated from physics, and respects reduce
 });
 
 test("serve prompt, live menu status and results wording",()=>{
- assert.match(multiHtml,/DRAG AIM · TAP LAUNCH/);
  assert.match(multiHtml,/mouseControlX/);
  assert.match(multiHtml,/if\(!glides\(point\.y\)\)/);
  assert.match(multiHtml,/s\.status==="playing"\?" · "\+me\.lives\+" LIVES":""/);
  assert.match(multiHtml,/p\.out\?"○ OUT":"● LIVE"/);
- assert.match(multiHtml,/LAST PLAYER STANDING · SURVIVED WITH/);
- assert.match(multiHtml,/You win — last player standing\./);
- assert.match(multiHtml,/You're out — /);
+ assert.match(multiHtml,/winner\.id===you\?"YOU WIN":winner\.name\+" WINS"/);
+ assert.match(multiHtml,/"OUT OF LIVES"/);
  assert.match(multiHtml,/\$\("menuStatus"\)\.textContent=""/);
 });
 

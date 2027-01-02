@@ -13,9 +13,9 @@ test("music controls form one compact row on both game screens", () => {
     assert.match(html, /id="songStatus" role="status" aria-live="polite"/);
     assert.doesNotMatch(html, />IMPORT MIDI<\/button>/);
   }
-  assert.match(designCss, /#hud #hudMenu \.musicControl\{[\s\S]*?grid-column:1\/-1/);
+  assert.match(designCss, /\.musicControl\{grid-column:1\/-1/);
   assert.match(designCss, /grid-template-columns:minmax\(0,1fr\) 76px/);
-  assert.match(designCss, /#hud #hudMenu #songStatus\[data-notice\]/);
+  assert.match(designCss, /#songStatus\[data-notice\]/);
 });
 
 test("selector names the current board song without duplicating a visible status line", () => {

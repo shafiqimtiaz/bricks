@@ -54,7 +54,7 @@ test("Infinite still descends on the timer while a held ball waits",()=>{
 
 test("new leaderboard supports swipeable time/score views while retaining the CRT",()=>{
  for(const html of [soloHtml,multiHtml]){
-  assert.match(html,/#crt/);
+  assert.match(html,/id="crt"/);
   assert.match(html,/stageFit\(vw, vh, [A-Za-z]+, [A-Za-z]+, false\)/);
  }
  assert.match(leaderboardHtml,/id="bestTime"/);

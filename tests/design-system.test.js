@@ -23,8 +23,11 @@ test("all game pages receive one centrally managed CRT design", () => {
 test("central tokens are used by the existing screen layouts", () => {
  assert.match(designCss, /--bricks-panel:#070b0aec/);
  assert.match(designCss, /--bricks-accent:#b8d9c9/);
- assert.match(read("solo.html"), /#panel\{background:var\(--bricks-panel\)/);
- assert.match(read("multiplayer.html"), /#panel\{background:var\(--bricks-panel\)!important/);
+ // Buttons, fields, the menu and the toast are styled once, in design.js.
+ for(const file of ["solo.html", "multiplayer.html"]){
+  const css = read(file).split("</style>")[0];
+  assert.doesNotMatch(css, /!important|#hudMenu(?!Toggle)|#toast/);
+ }
  assert.match(read("leaderboard.html"), /--bg:var\(--bricks-bg\)/);
 });
 

@@ -17,7 +17,7 @@ const lastLife = [{ t: "miss", x: 40, y: 660 }, { t: "life", lives: 0 }, { t: "e
 
 test("the last life shatters the paddle and announces the loss once", () => {
   const ctx = play(lastLife);
-  assert.deepEqual(ctx.calls, ["msg out of lives", "over lives"]);
+  assert.deepEqual(ctx.calls, ["msg OUT OF LIVES", "over lives"]);
   assert.ok(ctx.debris.some(d => d.x === 40) && ctx.debris.some(d => d.x === 180));
   assert.equal(ctx.lossT, 1);
 });
