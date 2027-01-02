@@ -193,7 +193,7 @@ test("multiplayer renderer parses and Solo/leaderboard routes remain intact", ()
   assert.doesNotThrow(() => new Function(soloJs));
   assert.match(js, /paintTiles\(s\?\.board\)/);
   assert.match(js, /E\.predict\(sim,you,260\)/);
-  assert.match(js, /E\.puDef\(s\.set,pup\[2\],s\.mode\)/);
+  assert.match(js, /E\.puDef\(s\.set,pup\.k,s\.mode\)/);
   assert.match(js, /seq:\+\+inputSeq/);
   assert.match(soloWorker, /path==='\/api\/leaderboard'/);
   assert.match(soloWorker, /import GAME from "\.\/solo\.html"/);
@@ -348,7 +348,7 @@ test("connecting players update online counts immediately without waiting for th
   const incoming={...initial,players:[{id:"p0",online:true}]};
   let renders=0;
   const fn=new Function("performance","render","oldState","newState",
-    "let state=oldState,you='p0',lastUiRender=100,lastStateAt=0,tilesFull=false,localPos=.5,popAt=null,W=360,clock=0,board=null,hpArr=null,colArr=null,dirty=[],sim=null,floats=[],style='clean',heldBefore=false,shownC={},paddlePulse=0,brickMusic={reset(){},setLives(){},setDepth(){}};"
+    "let state=oldState,you='p0',lastUiRender=100,tilesFull=false,localPos=.5,popAt=null,W=360,clock=0,board=null,hpArr=null,colArr=null,dirty=[],sim=null,floats=[],style='clean',heldBefore=false,shownC={},paddlePulse=0,brickMusic={reset(){},setLives(){},setDepth(){}};"
     +"function $(id){return {hidden:false,textContent:''};}function clearFx(){}function react(){}function buildSim(){}function holdingServe(){return false;}function queueInput(){}function adoptArena(){}function resize(){}"
     +client.slice(from,to)+"accept(newState);");
   fn({now:()=>101},()=>{renders++},initial,incoming);

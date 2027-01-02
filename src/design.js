@@ -34,14 +34,14 @@ html,body,body *{font-family:var(--bricks-font)!important}
  box-shadow:inset 0 2px 10px #cfffe00b,inset 0 -5px 25px #0005;
 }
 #crt::after{
- content:'';position:absolute;inset:0;border-radius:inherit;
+ content:'';position:absolute;inset:0 0 auto;height:19%;
  background:linear-gradient(to bottom,transparent 42%,#d2f9e30b 50%,transparent 58%);
- background-size:100% 19%;background-repeat:no-repeat;
- transform:skewY(-.18deg);filter:blur(.35px);
+ transform:translateY(-107%) skewY(-.18deg);
  animation:crtGlassRoll 13s linear infinite;
 }
 @keyframes crtGlassFlicker{0%,19%,22%,100%{opacity:1}20%{opacity:.94}21%{opacity:.98}}
-@keyframes crtGlassRoll{from{background-position:0 -25%}to{background-position:0 125%}}
+/* Slides by transform: moving the background instead repaints the whole screen every frame. */
+@keyframes crtGlassRoll{to{transform:translateY(533%) skewY(-.18deg)}}
 @media(prefers-reduced-motion:reduce){#crt{display:block!important;animation:none!important}#crt::after{animation:none!important}}
 
 /* Shared compact music selector for Solo and Multiplayer. */

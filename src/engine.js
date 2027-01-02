@@ -50,7 +50,7 @@ function brickEngine(rng=Math.random){
   return d&&d.solo&&mode!=='solo'?PU_BY_ID.slow:d;
  }
  // Edge geometry. Seat 0 is the bottom edge (Solo's paddle), 2 the top, 1 the left and 3 the right.
- const PY=536,PH=7,COMBO_WINDOW=.7,FINALE=.15,BALL_SAVE=30,BEAM_ROWS=10,MILESTONES=[25,50,100,250,500,1000,2500,5000];
+ const PY=536,PH=7,COMBO_WINDOW=.7,FINALE=.15,BALL_SAVE=30,BEAM_ROWS=10,PU_FALL=95,LASER_SPEED=520,MILESTONES=[25,50,100,250,500,1000,2500,5000];
  const SIGN={0:1,2:-1,1:1,3:-1};
  const horizontal=seat=>seat===0||seat===2;
  function face(S,seat){return seat===0?PY:seat===2?48:seat===1?14:S.W-14;}
@@ -184,6 +184,7 @@ function brickEngine(rng=Math.random){
   ev.push(axis==='row'?{t:'beam',y:rowY(S,k),h:S.CS*S.crush.ky,c:'#50c8ff'}:{t:'beam',x:colX(S,k),w:S.CS*S.crush.kx,c:'#50c8ff'});
  }
  function impact(i,owner){
+  if(S.preview)return S.hp[i]===4||S.fx.bomb>0||!(S.fx.fire>0);
   if(S.hp[i]===4){
    ev.push({t:'hit',i,r:(i/S.COLS)|0,c:i%S.COLS,owner});
    return true;
@@ -330,7 +331,7 @@ function brickEngine(rng=Math.random){
    }
    if(!dead){
     if(S.fx.wobble>0){const a=.06*Math.sin(S.clock*7+k*.7),ca=Math.cos(a),sa=Math.sin(a),vx=b.vx;b.vx=vx*ca-b.vy*sa;b.vy=vx*sa+b.vy*ca;}
-    fixVel(S,b);
+    if(!S.preview)fixVel(S,b);
    }else{
     // The edge the ball left through decides who missed it.
     const seat=b.y>S.H+10?0:b.y<-10?2:b.x<-10?1:3,p=bySeat(S,seat)||player(S,b.owner);
@@ -344,7 +345,7 @@ function brickEngine(rng=Math.random){
   for(let k=S.pups.length-1;k>=0;k--){
    const pup=S.pups[k],p=player(S,pup.owner);
    if(!p||!active(S,p)){S.pups.splice(k,1);continue;}
-   const [ix,iy]=inward(p.seat);pup.x-=ix*95*dt;pup.y-=iy*95*dt;
+   const [ix,iy]=inward(p.seat);pup.x-=ix*PU_FALL*dt;pup.y-=iy*PU_FALL*dt;
    const o=OUT[p.seat],f=face(S,p.seat),q=o*across(p.seat,pup.x,pup.y),a=along(p.seat,pup.x,pup.y);
    if(q+S.PU_R>=o*f&&q-S.PU_R<=o*f+PH&&paddles(S,p).some(c=>Math.abs(a-c)<p.pw/2+S.PU_R)){
     const def=puDef(S.set,pup.k,S.mode);
@@ -362,7 +363,7 @@ function brickEngine(rng=Math.random){
   }
   for(let k=S.lasers.length-1;k>=0;k--){
    const L=S.lasers[k],[ix,iy]=inward(L.seat);let gone=false;
-   for(let s=0;s<4&&!gone;s++){L.x+=ix*130*dt;L.y+=iy*130*dt;const i=cellAt(S,L.x+ix*3,L.y+iy*3);if(i>=0){hitCell(i,L.owner);gone=true;}}
+   for(let s=0;s<4&&!gone;s++){L.x+=ix*LASER_SPEED/4*dt;L.y+=iy*LASER_SPEED/4*dt;const i=cellAt(S,L.x+ix*3,L.y+iy*3);if(i>=0){hitCell(i,L.owner);gone=true;}}
    if(gone||L.y<S.GY-10||L.y>560||L.x<-10||L.x>S.W+10){S.lasers[k]=S.lasers[S.lasers.length-1];S.lasers.pop();}
   }
  }
@@ -570,9 +571,16 @@ function brickEngine(rng=Math.random){
   }
   return {pts,marks,hit:after>=0};
  }
+ // Moves what a client shows between two server updates. Balls bounce, but nothing breaks, scores or is caught.
+ function glide(state,dt){
+  S=state;ev=[];S.preview=true;
+  stepBalls(dt);
+  for(const u of S.pups){const [ix,iy]=inward(player(S,u.owner)?.seat??0);u.x-=ix*PU_FALL*dt;u.y-=iy*PU_FALL*dt;}
+  S.lasers=S.lasers.filter(L=>{const [ix,iy]=inward(L.seat);L.x+=ix*LASER_SPEED*dt;L.y+=iy*LASER_SPEED*dt;return cellAt(S,L.x,L.y)<0;});
+ }
  // How far each occupied edge is from being crushed, in world pixels.
  function crushGap(state,seat){S=state;return gap(S,seat);}
- return {PU_SETS,PU_BY_ID,STARTER,puDef,PY,PH,create,step,launch,holding,setAim,setPaddle,paddleAt,predict,crushGap,beamTop(state){S=state;return beamTop();},paddles:(state,p)=>paddles(state,p),face:(state,seat)=>face(state,seat),floorDepth,point:(state,seat,a,d)=>point(state,seat,a,d),toWorld:(state,x,y)=>toWorld(state,x,y)};
+ return {PU_SETS,PU_BY_ID,STARTER,puDef,PY,PH,create,step,launch,holding,setAim,setPaddle,paddleAt,predict,glide,crushGap,beamTop(state){S=state;return beamTop();},paddles:(state,p)=>paddles(state,p),face:(state,seat)=>face(state,seat),floorDepth,point:(state,seat,a,d)=>point(state,seat,a,d),toWorld:(state,x,y)=>toWorld(state,x,y)};
 }
 export {brickEngine};
 export const engineSource=brickEngine.toString();

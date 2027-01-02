@@ -309,7 +309,7 @@ window.addEventListener('hashchange',()=>{
 });
 
 // ---------- canvas ----------
-const wrap = document.getElementById('wrap'), cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const wrap = document.getElementById('wrap'), cv = document.getElementById('c'), ctx = cv.getContext('2d', {alpha: false});
 let scaleX = 1, scaleY = 1, bcv = document.createElement('canvas'), bctx = bcv.getContext('2d');
 const gcv = document.getElementById('g');
 const style = 'vintage';
@@ -323,7 +323,7 @@ try {
   gl = gcv.getContext('webgl', {antialias: false, alpha: false});
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
   const pr = gl.createProgram();
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}'));
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x,-p.y)*.5+.5;gl_Position=vec4(p,0.,1.);}'));
   gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision mediump float;uniform sampler2D t;uniform float k,ch,vg,br,tm;varying vec2 v;
 void main(){vec2 c=v*2.-1.;c*=1.+k*c.yx*c.yx;vec2 uv=c*.5+.5;
 if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
@@ -337,7 +337,6 @@ gl_FragColor=vec4(col,1.);}`));
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   glTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, glTex);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
   for (const n of ['k', 'ch', 'vg', 'br', 'tm']) glU[n] = gl.getUniformLocation(pr, n);
 } catch(e) { gl = null; }
@@ -348,7 +347,7 @@ function postFX(now){
   if (!useGL()) return;
   const f = FX[style];
   gl.viewport(0, 0, gcv.width, gcv.height);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, cv);
   gl.uniform1f(glU.k, f.k); gl.uniform1f(glU.ch, f.ch); gl.uniform1f(glU.vg, f.vg); gl.uniform1f(glU.br, f.br); gl.uniform1f(glU.tm, now / 1000);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
@@ -380,6 +379,7 @@ function resize(){
   scaleX = width / W; scaleY = height / H;
   if(cv.width!==width||cv.height!==height){
    cv.width = bcv.width = gcv.width = width; cv.height = bcv.height = gcv.height = height;
+   if(gl)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
    if(hp)redrawAll();
   }
 }
@@ -448,7 +448,7 @@ let perfEma = 16;
 let drop = 0, combo = 0, comboPop = 0;
 let introT = 0, introBrand = false, conf = [], flashW = 0, squash = 0, crushed = false, lossT = 0, endTimer = 0, goal = 0, beaten = false;
 const BRAND_INTRO_SEEN_KEY='bricks-brand-intro-v1';
-const introReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)'),introReducedMotion=reducedMotion.matches;
 let brandIntroPending=false;
 try{brandIntroPending=!introReducedMotion&&localStorage.getItem(BRAND_INTRO_SEEN_KEY)!=='1';}catch(e){}
 const isDaily = () => /^d\d{8}$/.test(seed);
@@ -588,7 +588,7 @@ function setText(el, text){ if (el.textContent !== text) el.textContent = text; 
 function render(fs = 1){
   shake *= Math.pow(0.86, fs);
   if (shake < .03) shake = 0;
-  const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = !reducedMotion.matches;
   const t = performance.now() / 1000;
   const strength = motion ? shake * shake / 12 : 0;
   const sx = Math.sin(t * 29) * strength * .65, sy = Math.sin(t * 37) * strength * .5;
